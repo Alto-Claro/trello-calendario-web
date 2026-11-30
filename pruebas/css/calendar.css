@@ -97,7 +97,6 @@ input[type=search] { width: 180px; }
 .ev:focus-visible { outline: 2px solid var(--accent); }
 .ev .time { font-variant-numeric: tabular-nums; opacity: .85; flex: none; }
 .ev .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ev.done .name { text-decoration: line-through; opacity: .7; }
 .ev.overdue { --ev-edge: var(--danger); }
 .ev.cont-l { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .ev.cont-r { border-top-right-radius: 0; border-bottom-right-radius: 0; }
@@ -137,6 +136,8 @@ input[type=search] { width: 180px; }
   box-shadow: 0 4px 12px rgba(0,0,0,.3); z-index: 10; max-width: 90vw;
 }
 .toast.err { background: var(--danger); }
+.toast-act { margin-left: 12px; background: none; border: 0; color: #85b8ff; font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
+.toast-act:hover { text-decoration: underline; }
 .loading { padding: 40px; text-align: center; color: var(--muted); }
 
 @media (max-width: 760px) {
@@ -314,7 +315,6 @@ body.detail .events { overflow: visible; }
 }
 .ev-list::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--lc); flex: none; }
 .ev.det .av { margin-left: auto; }
-.ev.det.done .name { text-decoration: line-through; opacity: .6; }
 #unschedList .ev.det { margin-bottom: 6px; }
 @media (max-width: 760px) { .ev.det .av { display: none; } }
 
@@ -376,6 +376,13 @@ body.detail .events { overflow: visible; }
 /* Miniatura en la tarjeta del calendario */
 .ev-thumb { margin: -5px -7px 5px -8px; height: 64px; overflow: hidden; border-radius: 0 5px 0 0; background: var(--line); }
 .ev-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.ev-thumb.is-vid { position: relative; background: #1d2125; }
+.ev-thumb.is-vid video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.ev-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%;
+  background: rgba(0,0,0,.55); color: #fff; font-size: 11px; display: grid; place-items: center; padding-left: 2px; pointer-events: none; }
+.ev-thumb.is-vid.loading { background: linear-gradient(100deg, #1d2125 30%, #2c333a 50%, #1d2125 70%) 0 0 / 300% 100%; animation: evShimmer 1.4s linear infinite; }
+@keyframes evShimmer { to { background-position: -150% 0; } }
+.ev-vname { position: absolute; left: 6px; right: 6px; bottom: 4px; color: #c7d1db; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .week .ev-thumb { height: 90px; }
 .agenda .ev.det { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; }
 .agenda .ev-thumb { grid-row: 1 / span 3; width: 96px; height: 64px; margin: 0; border-radius: 4px; }
@@ -659,8 +666,11 @@ kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px sol
 .ev .dots { display: inline-flex; gap: 2px; flex: none; margin-left: auto; }
 .ev .dots + .av { margin-left: 4px; }
 .ev.det .dots { display: none; }
-.ev.done { opacity: .55; }
-.ev.done .name { text-decoration: line-through; }
+/* Completadas: sin tachar; el contenido se atenúa pero la lista (estado) se sigue leyendo bien */
+.ev.done > :not(.ev-foot):not(.meta), .ev.done .ev-foot .av { opacity: .45; }
+.ev.done.bar { opacity: .55; }
+.ev.done:not(.blk):not(.bar) { border-left-color: color-mix(in srgb, var(--ev-bg, var(--line)) 40%, transparent); }
+.ev.done .ev-list { color: var(--text); background: var(--bg); border-color: color-mix(in srgb, var(--lc) 60%, var(--line)); }
 .ev.overdue:not(.det) { background: var(--danger-soft); --ev-edge: var(--danger); }
 .ev.overdue .time { color: var(--danger); font-weight: 700; }
 .ev.det.overdue { box-shadow: var(--shadow); background: var(--danger-soft); }
@@ -707,6 +717,16 @@ kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px sol
 .ev.blk .name { font-weight: 600; line-height: 1.25; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .ev.blk .bm { display: flex; align-items: center; gap: 3px; margin-top: 3px; overflow: hidden; }
 .ev.blk .bm .lb { font-size: 10px; font-weight: 600; height: 16px; line-height: 16px; padding: 0 5px; border-radius: 3px; white-space: nowrap; }
+/* Etiquetas en la vista Semana: en la misma fila que la hora */
+.ev.blk .bt { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.ev.blk .bt-t { flex: none; }
+.ev.blk .blb { display: flex; gap: 3px; min-width: 0; overflow: hidden; }
+.ev.blk .blb .lb { flex: 0 1 auto; min-width: 14px; max-width: 90px; font-size: 10px; font-weight: 600; height: 15px; line-height: 15px; padding: 0 5px;
+  border-radius: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev.blk .blb .lb.empty { width: 18px; flex: none; padding: 0; }
+.ev.blk .blb .lb:not(:last-child) { flex: none; }
+.ev.bar .bdots { display: inline-flex; gap: 2px; margin-right: 5px; vertical-align: middle; }
+.ev.bar .bdots i { width: 8px; height: 8px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255,255,255,.6); }
 .ev.blk .av { margin-left: auto; }
 .ev.blk.overdue { background: var(--danger-soft); }
 .ev.blk.overdue .bt { color: var(--danger); font-weight: 700; }
@@ -975,3 +995,32 @@ kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px sol
 .cv-files-top .cv-files-g { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 .cv-files-top .cv-drop { margin-top: 10px; }
 .cv-side-split.no-files .cv-conv { border-top: 0; padding-top: 0; }
+
+/* Editor con formato (descripción y comentarios) */
+.rte { position: relative; border: 1px solid var(--line); background: var(--bg); border-radius: 8px; width: 100%; }
+.rte:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.rte-tb { display: flex; align-items: center; gap: 1px; padding: 3px 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; position: relative; }
+.rte-b { border: 0; background: none; color: var(--muted); min-width: 26px; height: 26px; padding: 0 6px; border-radius: 4px; font: inherit; font-size: 13px; cursor: pointer; line-height: 1; }
+.rte-b:hover { background: var(--surface); color: var(--text); }
+.rte-b[data-rte-cmd="block"] { font-weight: 600; }
+.rte-sep { width: 1px; height: 16px; background: var(--line); margin: 0 3px; }
+.rte-menu { position: absolute; top: 100%; left: 4px; z-index: 6; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(9,30,66,.18); padding: 4px; display: flex; flex-direction: column; min-width: 180px; }
+.rte-menu[hidden] { display: none; }
+.rte-menu button { border: 0; background: none; color: var(--text); text-align: left; padding: 6px 10px; border-radius: 5px; cursor: pointer; font: inherit; font-size: 13px; }
+.rte-menu button:hover { background: var(--accent-soft); }
+.rte-menu .h1 { font-size: 18px; font-weight: 700; } .rte-menu .h2 { font-size: 16px; font-weight: 700; } .rte-menu .h3 { font-size: 14px; font-weight: 700; }
+.rte-ed { padding: 8px 10px; min-height: 44px; max-height: 50vh; overflow-y: auto; font-size: 14px; line-height: 1.5; outline: none; word-wrap: break-word; color: var(--text); }
+.rte-ed.is-empty::before { content: attr(data-ph); color: var(--muted); pointer-events: none; position: absolute; }
+.rte-ed a { color: var(--accent); }
+.rte-ed code { background: var(--line); border-radius: 3px; padding: 0 4px; font-size: 12px; }
+.cv .cv-comment .rte-ed { max-height: 160px; min-height: 40px; }
+.cv-comment .rte-tb { padding: 2px 3px; }
+.cv-comment .rte-b { min-width: 24px; height: 24px; font-size: 12px; }
+/* Comentarios propios: editar / eliminar */
+.cv-cmt-tools { margin-left: auto; display: inline-flex; gap: 8px; opacity: 0; transition: opacity .12s; }
+.cv-msg:hover .cv-cmt-tools, .cv-log-i:hover .cv-cmt-tools, .cv-cmt-tools:focus-within { opacity: 1; }
+.cv-cmt-tools .cv-lnk { font-size: 11px; }
+.cv-msg-h, .cv-cmt-h { width: 100%; }
+.cv-cmt-edit { margin-top: 4px; }
+.cv-fth video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }

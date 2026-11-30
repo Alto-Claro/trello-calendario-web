@@ -209,6 +209,14 @@
               extra[mm[1]] = extra[mm[1]] || {}; extra[mm[1]].actions = [a].concat(extra[mm[1]].actions || []);
               return resolve(a);
             }
+            if ((mm = g.match(/^\/actions\/([^/]+)$/))) {
+              Object.keys(extra).forEach(function (k) {
+                var ex = extra[k];
+                if (method === 'DELETE') ex.actions = (ex.actions || []).filter(function (x) { return x.id !== mm[1]; });
+                else (ex.actions || []).forEach(function (x) { if (x.id === mm[1]) x.data = Object.assign({}, x.data, { text: body.text }); });
+              });
+              return resolve({});
+            }
             if ((mm = g.match(/^\/cards\/([^/]+)\/id(Labels|Members)(?:\/([^/]+))?$/))) {
               cc = cards.filter(function (x) { return x.id === mm[1]; })[0];
               var key = mm[2] === 'Labels' ? 'labels' : 'members', pool = mm[2] === 'Labels' ? labels : members;
