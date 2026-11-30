@@ -61,10 +61,17 @@
   }
   function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
   var toastTimer;
-  function toast(msg, isErr) {
+  // action (opcional): { label, fn } → botón dentro del aviso (p. ej. «Deshacer»).
+  function toast(msg, isErr, action) {
     var el = $('toast');
     el.textContent = msg; el.className = 'toast' + (isErr ? ' err' : ''); el.hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 3500);
+    if (action && action.label) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'toast-act'; b.textContent = action.label;
+      b.onclick = function () { el.hidden = true; action.fn(); };
+      el.appendChild(b);
+    }
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, action ? 7000 : 3500);
   }
   function detailOn() { return state.prefs.detail !== false; }
   function thumbsOn() { return state.prefs.thumbs !== false; }
@@ -81,6 +88,107 @@
     var p = prev.filter(function (x) { return x.width >= 240; })[0] || prev[prev.length - 1];
     if (p) return p.url;
     return isImg(a) ? a.url : null;
+  }
+  // Vídeos sin portada: se muestra su primer fotograma (se captura una vez y se guarda como imagen).
+  var VID_RE = /\.(mp4|mov|webm|m4v)(\?|$)/i;
+  function isVideoAtt(a) { return /^video\//.test(a.mimeType || '') || VID_RE.test(a.name || '') || VID_RE.test(a.url || ''); }
+  function videoFor(card) {
+    var atts = card.attachments || [];
+    var cov = card.cover && card.cover.idAttachment && atts.filter(function (a) { return a.id === card.cover.idAttachment; })[0];
+    if (cov && isVideoAtt(cov)) return cov;
+    return atts.filter(function (a) { return isVideoAtt(a) && !a.drive; })[0] || null;
+  }
+  var vFrames = {}, vFail = {}, vLive = {}, vQueue = [], vBusy = 0;
+  function vKey(a) { return 'calV_' + (a.id || a.url); }
+  function frameOf(a) {
+    if (vFrames[a.id]) return vFrames[a.id];
+    try { var st = sessionStorage.getItem(vKey(a)); if (st) return (vFrames[a.id] = st); } catch (e) {}
+    return null;
+  }
+  function videoThumbHtml(a) {
+    var f = frameOf(a);
+    if (f) return '<div class="ev-thumb is-vid"><img src="' + esc(f) + '" alt="" draggable="false"><span class="ev-play">▶</span></div>';
+    // Se ve con la sesión de Trello pero no se puede copiar el fotograma: el propio vídeo, parado en el primer fotograma.
+    if (vLive[a.id]) return '<div class="ev-thumb is-vid"><video src="' + esc(a.url) + '#t=0.5" muted playsinline preload="metadata" tabindex="-1" disablepictureinpicture></video><span class="ev-play">▶</span></div>';
+    return '<div class="ev-thumb is-vid' + (vFail[a.id] ? ' no-frame' : ' loading') + '" data-vatt="' + esc(a.id) + '"><span class="ev-play">▶</span>' +
+      (vFail[a.id] ? '<span class="ev-vname">' + esc(a.name || 'Vídeo') + '</span>' : '') + '</div>';
+  }
+  // Busca un adjunto por id entre todas las tarjetas.
+  function attFor(id) {
+    for (var i = 0; i < state.cards.length; i++) {
+      var l = state.cards[i].attachments || [];
+      for (var j = 0; j < l.length; j++) if (l[j].id === id) return l[j];
+    }
+    return null;
+  }
+  function hydrateVideoThumbs() {
+    document.querySelectorAll('#cal .ev-thumb[data-vatt].loading, #unsched .ev-thumb[data-vatt].loading').forEach(function (box) {
+      var a = attFor(box.getAttribute('data-vatt'));
+      if (!a || vFail[a.id]) return;
+      if (vQueue.indexOf(a) === -1 && !a.__vLoading) vQueue.push(a);
+    });
+    pumpVideos();
+  }
+  function pumpVideos() {
+    while (vBusy < 2 && vQueue.length) {
+      var a = vQueue.shift();
+      a.__vLoading = true; vBusy++;
+      grabFrame(a).then(function (a, src) {
+        if (src && src.live) vLive[a.id] = true;
+        else {
+          vFrames[a.id] = src;
+          try { sessionStorage.setItem(vKey(a), src); } catch (e) {}
+        }
+        paintFrame(a);
+      }.bind(null, a)).catch(function (a) {
+        vFail[a.id] = true; paintFrame(a);
+      }.bind(null, a)).then(function (a) { a.__vLoading = false; vBusy--; pumpVideos(); }.bind(null, a));
+    }
+  }
+  function paintFrame(a) {
+    document.querySelectorAll('.ev-thumb[data-vatt="' + a.id + '"]').forEach(function (box) {
+      box.outerHTML = videoThumbHtml(a);
+    });
+  }
+  // Carga el vídeo (directo con la sesión de Trello y, si no deja, con la autorización) y dibuja un fotograma.
+  function grabFrame(a) {
+    function fromSrc(src, cors) {
+      return new Promise(function (ok, ko) {
+        var v = document.createElement('video'), done = false;
+        var end = function (fn, x) { if (done) return; done = true; clearTimeout(tm); v.removeAttribute('src'); try { v.load(); } catch (e) {} fn(x); };
+        var tm = setTimeout(function () { end(ko, new Error('timeout')); }, 15000);
+        v.muted = true; v.playsInline = true; v.preload = 'auto';
+        if (cors) v.crossOrigin = 'anonymous';
+        // Primer intento a 1 s (o al 10 %); si el fotograma sale negro (fundido de entrada), se prueba más adelante.
+        var tries = [function (d) { return Math.min(1, d / 10); }, function (d) { return d * 0.3; }, function (d) { return d * 0.55; }], step = 0;
+        v.onloadedmetadata = function () { try { v.currentTime = tries[0](v.duration || 2); } catch (e) { end(ko, e); } };
+        v.onseeked = function () {
+          try {
+            var k = Math.min(1, 360 / Math.max(v.videoWidth || 1, v.videoHeight || 1)), cv = document.createElement('canvas');
+            cv.width = Math.max(1, Math.round((v.videoWidth || 320) * k)); cv.height = Math.max(1, Math.round((v.videoHeight || 180) * k));
+            var g = cv.getContext('2d');
+            g.drawImage(v, 0, 0, cv.width, cv.height);
+            var px = g.getImageData(0, 0, cv.width, cv.height).data, sum = 0, n = 0;
+            for (var i = 0; i < px.length; i += 4 * 97) { sum += px[i] + px[i + 1] + px[i + 2]; n++; }
+            if (sum / (n * 3) < 14 && ++step < tries.length && v.duration) { v.currentTime = tries[step](v.duration); return; }
+            end(ok, cv.toDataURL('image/jpeg', 0.72));
+          } catch (e) { e.taint = true; end(ko, e); } // lienzo «contaminado» (sin CORS): el vídeo se ve pero no se copia
+        };
+        v.onerror = function () { end(ko, new Error('video')); };
+        v.src = src;
+      });
+    }
+    var url = a.url;
+    var maxBytes = 80 * 1048576;
+    return fromSrc(url, true).catch(function () {
+      return fromSrc(url, false).catch(function (e) { if (e && e.taint) return { live: true }; throw e; });
+    }).catch(function () {
+      // Subido a Trello: se descarga con la autorización (solo si no es enorme) y se captura del archivo local.
+      if (!/trello\.com\/1\//.test(url) || !state.canWrite || (a.bytes && a.bytes > maxBytes)) throw new Error('sin acceso');
+      return mediaUrl(url, { full: true }).then(function (blobUrl) {
+        return fromSrc(blobUrl, false).then(function (src) { if (/^blob:/.test(blobUrl)) URL.revokeObjectURL(blobUrl); return src; });
+      });
+    });
   }
   function source() { return state.prefs.source || state.cfg.dateSource; }
   function showCompleted() { return state.prefs.completed != null ? state.prefs.completed : state.cfg.showCompleted; }
@@ -121,6 +229,7 @@
 
   function passesFilters(card) {
     var p = state.prefs;
+    if (card.closed) return false; // archivada desde el calendario
     if (!showCompleted() && card.dueComplete) return false;
     if (p.hiddenLists.indexOf(card.idList) !== -1) return false;
     if (p.labels.length) {
@@ -145,7 +254,7 @@
   function buildIndex() {
     var idx = {}, unscheduled = [];
     state.cards.forEach(function (card) {
-      if (state.templateIds[card.id] || !passesFilters(card)) return;
+      if (state.templateIds[card.id] || card.closed || !passesFilters(card)) return;
       var ev = eventOf(card);
       if (!ev) { unscheduled.push(card); return; }
       var span = Math.min(diffDays(ev.startKey, ev.endKey), 366);
@@ -212,9 +321,11 @@
         var bg = S.labelColor(l.color);
         return '<span class="lb' + (l.name ? '' : ' empty') + '" style="background:' + bg + ';color:' + S.textOn(bg) + '">' + esc(l.name || '') + '</span>';
       }).join('');
-      var th = thumbsOn() ? thumbFor(card) : null, coverCol = card.cover && card.cover.color && !th;
+      var th = thumbsOn() ? thumbFor(card) : null, vid = thumbsOn() && !th ? videoFor(card) : null;
+      var coverCol = card.cover && card.cover.color && !th && !vid;
       return '<div class="' + cls.join(' ') + '"' + style + attrs + '>' +
         (th ? '<div class="ev-thumb"><img src="' + esc(th) + '" alt="" loading="lazy" decoding="async" draggable="false" onerror="__calImgFail(this)"></div>' : '') +
+        (vid ? videoThumbHtml(vid) : '') +
         (coverCol ? '<div class="ev-covercol" style="background:' + S.labelColor(card.cover.color) + '"></div>' : '') +
         (labels ? '<div class="ev-labels">' + labels + '</div>' : '') +
         '<div class="ev-line">' + time + '<span class="name">' + esc(card.name) + '</span></div>' +
@@ -333,9 +444,9 @@
     var w = 100 / x.n, left = x.lane * w;
     var style = 'top:' + top + 'px;height:' + ht + 'px;left:calc(' + left + '% + 2px);width:calc(' + w + '% - 4px)' +
       (col ? ';--ev-bg:' + col.bg : '');
-    var labels = detailOn() ? (card.labels || []).slice(0, 3).map(function (l) {
+    var labels = detailOn() ? (card.labels || []).map(function (l) {
       var bg = S.labelColor(l.color);
-      return '<span class="lb" style="background:' + bg + ';color:' + S.textOn(bg) + '">' + esc(l.name || '') + '</span>';
+      return '<span class="lb' + (l.name ? '' : ' empty') + '" style="background:' + bg + ';color:' + S.textOn(bg) + '" title="' + esc(l.name || '') + '">' + esc(l.name || '') + '</span>';
     }).join('') : '';
     var m = (card.members || [])[0], av = m ? (m.avatar
       ? '<span class="av" style="background-image:url(' + esc(m.avatar) + '/30.png)" title="' + esc(m.fullName) + '"></span>'
@@ -343,9 +454,10 @@
     var listObj = state.listById[card.idList];
     return '<div class="' + cls.join(' ') + '" style="' + style + '" tabindex="0" role="button" data-id="' + esc(card.id) + '" data-from="' + k + '"' +
       (state.canEdit ? ' draggable="true"' : '') + ' title="' + esc(card.name + (listObj ? ' — ' + listObj.name : '')) + '">' +
-      '<div class="bt">' + (card.dueComplete ? '<b class="ok">✓</b> ' : '') + fmtTime(ev.time) + (x.n === 1 ? ' – ' + hhmm(x.e) : '') + '</div>' +
+      '<div class="bt"><span class="bt-t">' + (card.dueComplete ? '<b class="ok">✓</b> ' : '') + fmtTime(ev.time) + (x.n === 1 && !labels ? ' – ' + hhmm(x.e) : '') + '</span>' +
+      (labels ? '<span class="blb">' + labels + '</span>' : '') + '</div>' +
       '<div class="name">' + esc(card.name) + '</div>' +
-      (ht > 58 && (labels || av) ? '<div class="bm">' + labels + av + '</div>' : '') + '</div>';
+      (ht > 58 && av ? '<div class="bm">' + av + '</div>' : '') + '</div>';
   }
 
   function renderWeek(idx) {
@@ -398,7 +510,10 @@
       var card = b.it.card, col = colorsFor(card);
       html += '<div class="ev bar' + (card.dueComplete ? ' done' : '') + (state.selId === card.id ? ' sel' : '') + '" style="grid-column:' + (b.s + 2) + '/' + (b.e + 3) +
         ';grid-row:' + (b.lane + 1) + (col ? ';--ev-bg:' + col.bg + ';--ev-fg:' + col.fg : '') + '" tabindex="0" role="button" data-id="' + esc(card.id) +
-        '" data-from="' + key(days[b.s]) + '"' + (state.canEdit ? ' draggable="true"' : '') + '>' + esc(card.name) +
+        '" data-from="' + key(days[b.s]) + '"' + (state.canEdit ? ' draggable="true"' : '') + '>' +
+        (detailOn() && (card.labels || []).length ? '<span class="bdots">' + card.labels.map(function (l) {
+          return '<i style="background:' + S.labelColor(l.color) + '" title="' + esc(l.name || '') + '"></i>';
+        }).join('') + '</span>' : '') + esc(card.name) +
         ' <small>(' + esc(fmt(fromKey(b.it.ev.startKey), { day: 'numeric', month: 'short' })) + ' → ' + esc(fmt(fromKey(b.it.ev.endKey), { day: 'numeric', month: 'short' })) + ')</small></div>';
     });
     html += '</div>';
@@ -540,8 +655,9 @@
     else renderAgenda(r.idx);
     renderUnscheduled(r.unscheduled);
     renderOverdue();
+    hydrateVideoThumbs();
     var withDate = 0;
-    state.cards.forEach(function (c) { if (!state.templateIds[c.id] && passesFilters(c) && eventOf(c)) withDate++; });
+    state.cards.forEach(function (c) { if (!state.templateIds[c.id] && !c.closed && passesFilters(c) && eventOf(c)) withDate++; });
     renderChips(withDate);
     state.lastIdx = r.idx;
     $('hoursWrap').hidden = state.view !== 'week';
@@ -1065,7 +1181,8 @@
       (state.canEdit && card.due ? '<button class="btn" data-pk="done">' + (card.dueComplete ? '↺ Pendiente' : '✓ Completar') + '</button>' : '') +
       (state.canEdit ? '<label class="btn pk-move">Mover a… <select data-pk="move">' + '<option value="">—</option>' + state.lists.map(function (l) {
         return '<option value="' + esc(l.id) + '"' + (l.id === card.idList ? ' disabled' : '') + '>' + esc(l.name) + '</option>';
-      }).join('') + '</select></label>' : '') + '</div></div>';
+      }).join('') + '</select></label>' : '') +
+      (state.canEdit ? '<button class="btn" data-pk="archive" title="Archivar tarjeta">Archivar</button>' : '') + '</div></div>';
     document.body.appendChild(p);
     var r = el.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
     var x = r.right + 8 + pw < vw ? r.right + 8 : Math.max(8, r.left - pw - 8);
@@ -1078,6 +1195,9 @@
       var w = b.getAttribute('data-pk');
       if (w === 'open') openCard(card.id);
       else if (w === 'done') quickSave(card, { dueComplete: !card.dueComplete }, card.dueComplete ? 'Marcada como pendiente' : 'Completada: “' + card.name + '”');
+      else if (w === 'archive') quickSave(card, { closed: true }, 'Tarjeta archivada: “' + card.name + '”', { label: 'Deshacer', fn: function () {
+        quickSave(card, { closed: false }, 'Tarjeta recuperada');
+      } });
     });
     p.addEventListener('change', function (e) {
       if (e.target.getAttribute('data-pk') === 'move' && e.target.value) {
@@ -1087,12 +1207,12 @@
     });
   }
   // Cambio rápido (vista rápida): optimista y con vuelta atrás si falla.
-  function quickSave(card, body, msg) {
+  function quickSave(card, body, msg, action) {
     if (!state.canWrite) { askAuth('Para cambiar tarjetas desde el calendario, autoriza una vez el calendario.'); return; }
     var backup = JSON.parse(JSON.stringify(card));
     Object.keys(body).forEach(function (k) { card[k] = body[k]; });
     hidePeek(); render();
-    apiPut('/cards/' + card.id, body).then(function () { toast(msg); }).catch(function (err) {
+    apiPut('/cards/' + card.id, body).then(function () { toast(msg, false, action); }).catch(function (err) {
       Object.keys(backup).forEach(function (k) { card[k] = backup[k]; }); render();
       toast('No se pudo guardar: ' + (err && err.message ? err.message : err), true);
     });

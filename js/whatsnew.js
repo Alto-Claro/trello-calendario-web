@@ -7,20 +7,20 @@
 (function () {
   'use strict';
 
-  var VERSION = '2026-11-rediseno';
+  var VERSION = '2026-11-30-comentarios';
   var KEY = 'novedades';
 
   var ITEMS = [
-    { ico: '🗓', t: 'Semana con horas',
-      d: 'Cada tarjeta a su hora, línea de «ahora» y fila «Todo el día». Al arrastrar cambias el día y la hora; un clic en un hueco crea una tarjeta a esa hora.' },
-    { ico: '👀', t: 'Vista rápida y crear en línea',
-      d: 'Pasa el ratón por una tarjeta para ver su copy y completarla o moverla sin abrirla. El «+» de cada día abre un mini formulario ahí mismo.' },
-    { ico: '🃏', t: 'Tarjeta nueva',
-      d: 'Estado, fecha y responsables arriba; el copy en bloques con contador; checklist con progreso; archivos y conversación a la derecha. J / K para pasar a la siguiente tarjeta del día.' },
-    { ico: '📱', t: 'Vista previa lado a lado',
-      d: 'Todas las redes a la vez, el copy se edita con la vista previa en directo y hay una revisión antes de publicar.' },
-    { ico: '⬆️', t: 'Sube archivos arrastrando o pegando',
-      d: 'Suéltalos en la tarjeta o pégalos con ⌘V. También los vídeos grandes.' }
+    { ico: '✍️', t: 'Texto con formato',
+      d: 'La descripción y los comentarios se escriben como en Trello: negrita, cursiva, títulos, listas, citas, enlaces y @menciones, con la barra de arriba o ⌘B / ⌘I / ⌘K.' },
+    { ico: '💬', t: 'Edita o borra tus comentarios',
+      d: 'Pasa el ratón por un comentario tuyo y verás «Editar» y «Eliminar».' },
+    { ico: '🗄', t: 'Archivar desde el calendario',
+      d: 'Botón de archivar en la cabecera de la tarjeta y en la vista rápida. Si te equivocas, pulsa «Deshacer».' },
+    { ico: '🏷', t: 'Etiquetas en la vista Semana',
+      d: 'Cada tarjeta muestra sus etiquetas junto a la hora.' },
+    { ico: '🎬', t: 'Miniatura de los vídeos',
+      d: 'Los vídeos sin portada enseñan su primer fotograma en el calendario. Las tarjetas completadas ya no se tachan: se atenúan y la lista se sigue leyendo bien.' }
   ];
 
   var CSS = '' +

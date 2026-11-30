@@ -89,6 +89,131 @@
     flush();
     return out.join('');
   }
+
+  // ───── Editor con formato (como el de Trello): se edita en visual y se guarda en Markdown ─────
+  // No escapa los caracteres del texto: el copy de redes se lee tal cual desde la descripción.
+  var RTE_TOOLS = [
+    ['block', 'Aa ▾', 'Tipo de texto'], ['|'],
+    ['bold', '<b>B</b>', 'Negrita (⌘B)'], ['italic', '<i>I</i>', 'Cursiva (⌘I)'], ['strike', '<s>S</s>', 'Tachado'],
+    ['code', '&lt;/&gt;', 'Código'], ['|'],
+    ['ul', '•≡', 'Lista con viñetas'], ['ol', '1≡', 'Lista numerada'], ['quote', '❝', 'Cita'], ['|'],
+    ['link', '🔗', 'Enlace (⌘K)'], ['mention', '@', 'Mencionar'], ['hr', '―', 'Separador']
+  ];
+  function rteHtml(key, text, placeholder, rows) {
+    return '<div class="rte" data-rte="' + key + '"><div class="rte-tb" role="toolbar">' + RTE_TOOLS.map(function (b) {
+      return b[0] === '|' ? '<span class="rte-sep"></span>' : '<button type="button" class="rte-b" data-rte-cmd="' + b[0] + '" title="' + b[2] + '" tabindex="-1">' + b[1] + '</button>';
+    }).join('') + '<div class="rte-menu" hidden>' +
+      '<button type="button" data-rte-cmd="p">Texto normal</button><button type="button" data-rte-cmd="h1" class="h1">Título grande</button>' +
+      '<button type="button" data-rte-cmd="h2" class="h2">Título mediano</button><button type="button" data-rte-cmd="h3" class="h3">Título pequeño</button>' +
+      '<button type="button" data-rte-cmd="pre">Bloque de código</button></div></div>' +
+      '<div class="rte-ed cv-md" contenteditable="true" data-mention data-keep="' + key + '" data-ph="' + esc(placeholder || '') + '"' +
+      (rows ? ' style="min-height:' + (rows * 20) + 'px"' : '') + '>' + md(text) + '</div></div>';
+  }
+  function rteEmpty(ed) { return !ed.textContent.replace(/​/g, '').trim() && !ed.querySelector('hr, img'); }
+  function rteMd(ed) {
+    var BLOCK = /^(p|div|h[1-6]|ul|ol|li|blockquote|pre|hr)$/;
+    function wrap(s, m) { var x = s.match(/^(\s*)([\s\S]*?)(\s*)$/); return x[2] ? x[1] + m + x[2] + m + x[3] : s; }
+    function inline(node) {
+      var out = '';
+      node.childNodes.forEach(function (n) {
+        if (n.nodeType === 3) { out += n.nodeValue.replace(/​/g, '').replace(/ /g, ' ').replace(/\n/g, ' '); return; }
+        if (n.nodeType !== 1) return;
+        var t = n.tagName.toLowerCase(), st = n.style || {};
+        if (t === 'br') { out += '\n'; return; }
+        if (BLOCK.test(t)) { out += '\n' + blocks(n).join('\n') + '\n'; return; }
+        if (t === 'code') { out += n.textContent ? '`' + n.textContent + '`' : ''; return; }
+        var s = inline(n);
+        if (t === 'a') { var href = n.getAttribute('href') || ''; s = !href || s === href ? s : '[' + s + '](' + href + ')'; }
+        if (t === 'strong' || t === 'b' || /^(bold|[6-9]00)$/.test(st.fontWeight)) s = wrap(s, '**');
+        if (t === 'em' || t === 'i' || st.fontStyle === 'italic') s = wrap(s, '*');
+        if (t === 'del' || t === 's' || t === 'strike' || /line-through/.test(st.textDecoration || st.textDecorationLine || '')) s = wrap(s, '~~');
+        out += s;
+      });
+      return out;
+    }
+    function para(s) { return s.replace(/[ \t]+\n/g, '\n').replace(/^\n+|\n+$/g, ''); }
+    function list(n, depth) {
+      var ordered = n.tagName === 'OL', i = 0, out = [];
+      n.childNodes.forEach(function (li) {
+        if (li.nodeType !== 1) return;
+        if (/^(UL|OL)$/.test(li.tagName)) { out = out.concat(list(li, depth + 1)); return; }
+        var lvl = depth + Math.round((parseInt(li.style.marginLeft, 10) || 0) / 18);
+        var own = document.createElement('div'), sub = [];
+        li.childNodes.forEach(function (c) { if (c.nodeType === 1 && /^(UL|OL)$/.test(c.tagName)) sub.push(c); else own.appendChild(c.cloneNode(true)); });
+        i++;
+        out.push(new Array(lvl + 1).join('  ') + (ordered ? i + '. ' : '- ') + para(inline(own)).replace(/\n/g, ' '));
+        sub.forEach(function (s) { out = out.concat(list(s, lvl + 1)); });
+      });
+      return out;
+    }
+    function blocks(el) {
+      var out = [], run = document.createElement('div');
+      function flush() { var s = para(inline(run)); if (s) out.push(s); run = document.createElement('div'); }
+      el.childNodes.forEach(function (n) {
+        var t = n.nodeType === 1 ? n.tagName.toLowerCase() : '';
+        if (!BLOCK.test(t)) { run.appendChild(n.cloneNode(true)); return; }
+        flush();
+        if (t === 'hr') out.push('---');
+        else if (/^h[1-6]$/.test(t)) { var hs = para(inline(n)).replace(/\n/g, ' ').trim(); if (hs) out.push(new Array(+t[1] + 1).join('#') + ' ' + hs); }
+        else if (t === 'ul' || t === 'ol') { var l = list(n, 0); if (l.length) out.push(l.join('\n')); }
+        else if (t === 'blockquote') { var q = blocks(n).join('\n\n'); if (q) out.push(q.split('\n').map(function (x) { return '> ' + x; }).join('\n')); }
+        else if (t === 'pre') out.push('```\n' + n.textContent.replace(/\n$/, '') + '\n```');
+        else if (t === 'li') out.push('- ' + para(inline(n)));
+        else { var inner = blocks(n); if (inner.length) out.push(inner.join('\n\n')); }
+      });
+      flush();
+      return out;
+    }
+    return blocks(ed).join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function rteInBlock(ed, tag) {
+    var s = window.getSelection(), n = s.rangeCount ? s.getRangeAt(0).startContainer : null;
+    while (n && n !== ed) { if (n.nodeType === 1 && n.tagName.toLowerCase() === tag) return n; n = n.parentNode; }
+    return null;
+  }
+  function rteCmd(ed, cmd, btn) {
+    ed.focus();
+    var ex = function (c, v) { try { document.execCommand(c, false, v == null ? null : v); } catch (e) {} };
+    var menu = btn && btn.closest('.rte') && btn.closest('.rte').querySelector('.rte-menu');
+    if (cmd === 'block') { if (menu) menu.hidden = !menu.hidden; return; }
+    if (menu) menu.hidden = true;
+    if (cmd === 'bold') ex('bold');
+    else if (cmd === 'italic') ex('italic');
+    else if (cmd === 'strike') ex('strikeThrough');
+    else if (cmd === 'ul') ex('insertUnorderedList');
+    else if (cmd === 'ol') ex('insertOrderedList');
+    else if (cmd === 'hr') ex('insertHorizontalRule');
+    else if (/^(p|h[1-3]|pre)$/.test(cmd)) ex('formatBlock', '<' + cmd + '>');
+    else if (cmd === 'quote') ex('formatBlock', rteInBlock(ed, 'blockquote') ? '<p>' : '<blockquote>');
+    else if (cmd === 'code') {
+      var s = window.getSelection();
+      var c = rteInBlock(ed, 'code');
+      if (c) { c.replaceWith(document.createTextNode(c.textContent)); return; }
+      var txt = s.toString() || 'código';
+      ex('insertHTML', '<code>' + esc(txt) + '</code>​');
+    } else if (cmd === 'link') {
+      var sel = window.getSelection(), r = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+      var url = prompt('Dirección del enlace (https://…)', 'https://');
+      if (!url || url === 'https://') return;
+      if (!/^[a-z]+:/i.test(url)) url = 'https://' + url;
+      ed.focus();
+      if (r) { sel.removeAllRanges(); sel.addRange(r); }
+      if (sel.toString()) ex('createLink', url);
+      else ex('insertHTML', '<a href="' + esc(url) + '">' + esc(url) + '</a>&nbsp;');
+    } else if (cmd === 'mention') {
+      ex('insertText', ' @');
+      mm.sel = 0; updateMention(ed);
+    }
+    rteSync(ed);
+  }
+  function rteSync(ed) { ed.classList.toggle('is-empty', rteEmpty(ed)); }
+  function rteFocusEnd(ed) {
+    if (!ed) return;
+    ed.focus();
+    var r = document.createRange(); r.selectNodeContents(ed); r.collapse(false);
+    var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+
   function avatar(m, size) {
     var s = size || 28;
     var url = m.avatarUrl || (m.avatar ? m.avatar : null);
@@ -210,7 +335,10 @@
     if (!nets.length && sp.tab === 'preview') sp.tab = 'details';
     // Conservar borradores y desplazamiento al repintar
     var keep = {};
-    root.querySelectorAll('[data-keep]').forEach(function (el) { keep[el.getAttribute('data-keep')] = { v: el.value, f: document.activeElement === el, s: el.selectionStart }; });
+    root.querySelectorAll('[data-keep]').forEach(function (el) {
+      keep[el.getAttribute('data-keep')] = el.isContentEditable ? { html: el.innerHTML, f: document.activeElement === el }
+        : { v: el.value, f: document.activeElement === el, s: el.selectionStart };
+    });
     var scr = {};
     ['.cv-main', '.cv-side-scroll', '.cv-conv', '.cv-files'].forEach(function (k) { var el = $(k); if (el) scr[k] = el.scrollTop; });
 
@@ -232,6 +360,8 @@
     else if (card.due) h += '<button class="btn cv-sm ' + (card.dueComplete ? '' : 'primary') + '" data-act="toggle-done">' + (card.dueComplete ? '↺ Pendiente' : '✓ Completar') + '</button>';
     h += '<button class="btn cv-sm" data-act="trello" title="Abrir en Trello">Trello ↗</button>' +
       '<button class="btn cv-sm icon" data-act="copy" title="Copiar enlace">🔗</button>' +
+      (w ? '<button class="btn cv-sm icon" data-act="archive" title="Archivar tarjeta" aria-label="Archivar tarjeta">' +
+        '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg></button>' : '') +
       '<button class="cv-x" data-act="close" aria-label="Cerrar" title="Cerrar (Esc)">✕</button></div>';
 
     // Propiedades
@@ -334,10 +464,12 @@
     Object.keys(keep).forEach(function (k) {
       var el = root.querySelector('[data-keep="' + k + '"]');
       if (!el) return;
+      if (el.isContentEditable) { if (keep[k].html != null) el.innerHTML = keep[k].html; rteSync(el); if (keep[k].f) rteFocusEnd(el); return; }
       el.value = keep[k].v;
       if (el.tagName === 'TEXTAREA') autosize(el);
       if (keep[k].f) { el.focus(); try { el.setSelectionRange(keep[k].s, keep[k].s); } catch (e) {} }
     });
+    root.querySelectorAll('.rte-ed').forEach(rteSync);
     Object.keys(scr).forEach(function (k) { var el = $(k); if (el) el.scrollTop = scr[k]; });
     var conv = $('.cv-conv');
     if (conv && sp.scrollConv) { conv.scrollTop = conv.scrollHeight; sp.scrollConv = false; }
@@ -396,11 +528,11 @@
     // Notas (la descripción sin las secciones de copy)
     var rest = copySecs.length ? CalSocial.removeSections(sec, copySecs).trim() : desc;
     h += '<section class="cv-sec"><div class="cv-sec-h"><h3>' + (copySecs.length ? 'Notas y briefing' : 'Descripción') + '</h3><span class="cv-sp"></span>' +
-      (w ? '<button class="btn cv-sm" data-act="edit-desc">' + (copySecs.length ? 'Editar descripción completa' : 'Editar') + '</button>' : '') + '</div>' +
-      '<div class="cv-desc cv-md cv-notes" data-desc>' + (rest ? md(rest) : '<span class="cv-muted">' + (w ? 'Añade notas, briefing o instrucciones…' : 'Sin descripción') + '</span>') + '</div>' +
-      (w ? '<div class="cv-desc-edit" hidden><textarea rows="10" data-mention data-keep="desc">' + esc(desc) + '</textarea>' +
+      (w && !sp.editDesc ? '<button class="btn cv-sm" data-act="edit-desc">' + (copySecs.length ? 'Editar descripción completa' : 'Editar') + '</button>' : '') + '</div>' +
+      '<div class="cv-desc cv-md cv-notes" data-desc' + (sp.editDesc ? ' hidden' : '') + '>' + (rest ? md(rest) : '<span class="cv-muted">' + (w ? 'Añade notas, briefing o instrucciones…' : 'Sin descripción') + '</span>') + '</div>' +
+      (w ? '<div class="cv-desc-edit"' + (sp.editDesc ? '' : ' hidden') + '>' + (sp.editDesc ? rteHtml('desc', desc, 'Añade notas, briefing o instrucciones…', 8) : '') +
         '<div class="cv-actions"><button class="btn primary cv-sm" data-act="save-desc">Guardar</button>' +
-        '<button class="btn cv-sm" data-act="cancel-desc">Cancelar</button><span class="cv-muted">El copy está en las secciones «Contenido / Copy» y «Copy · Red».</span></div></div>' : '') +
+        '<button class="btn cv-sm" data-act="cancel-desc">Cancelar</button><span class="cv-muted">' + (copySecs.length ? 'El copy está en las secciones «Contenido / Copy» y «Copy · Red».' : '<kbd>⌘</kbd> <kbd>Enter</kbd> guardar') + '</span></div></div>' : '') +
       '</section>';
     return h;
   }
@@ -439,8 +571,8 @@
     return '<div class="cv-log">' + list.map(function (a) {
       var m = a.memberCreator || {};
       if (isComment(a)) {
-        return '<div class="cv-log-i">' + avatar(m, 26) + '<div><div class="cv-cmt-h"><strong>' + esc(m.fullName || '') + '</strong> comentó' +
-          '<span class="cv-muted">' + esc(fmtAgo(a.date)) + '</span></div><div class="cv-cmt-b cv-md">' + md(a.data && a.data.text) + '</div></div></div>';
+        return '<div class="cv-log-i" data-cmt="' + esc(a.id) + '">' + avatar(m, 26) + '<div><div class="cv-cmt-h"><strong>' + esc(m.fullName || '') + '</strong> comentó' +
+          '<span class="cv-muted">' + esc(fmtAgo(a.date)) + (a.data && a.data.edited ? ' · editado' : '') + '</span>' + cmtTools(a) + '</div>' + cmtBody(a, 'cv-cmt-b') + '</div></div>';
       }
       return '<div class="cv-log-i act">' + avatar(m, 26) + '<div>' + actText(a) + ' <span class="cv-muted">· ' + esc(fmtAgo(a.date)) + '</span></div></div>';
     }).join('') + '</div>';
@@ -471,7 +603,7 @@
       var cov = card.cover && card.cover.idAttachment;
       h += '<div class="cv-files-g">' + attachments.map(function (a) {
         var k = kindOf(a), df = driveFile(a), ext = ((a.name || a.url || '').match(/\.([a-z0-9]{1,5})(\?|$)/i) || [, ''])[1].toUpperCase();
-        var thumb = k === 'image' || df || (k === 'video' && bestPreview(a));
+        var thumb = k === 'image' || df || k === 'video', vidFrame = k === 'video' && !df && !bestPreview(a);
         var open = k === 'image' ? 'lightbox' : df ? 'drive-view' : k === 'video' ? 'play-v' : 'open-url';
         var meta = a.bytes ? fmtBytes(a.bytes) : (a.drive || a.r2 ? '' : (a.isUpload === false ? 'Enlace' : ''));
         var dl = a.drive && !driveDl(a)
@@ -480,7 +612,8 @@
           : '<a class="cv-fa" href="' + esc(dlUrl(a)) + '" target="_blank" rel="noopener" download="' + esc(a.name || '') + '" title="Descargar">↓</a>';
         return '<div class="cv-file' + (a.id === cov ? ' is-cover' : '') + '">' +
           '<button class="cv-fth k-' + k + '" data-act="' + open + '" data-att="' + esc(a.id) + '" title="' + esc(a.name) + '">' +
-          (thumb ? '<img data-media="' + esc(a.id) + '" data-size="thumb" alt="">' : '<span class="cv-fext">' + esc(ext || 'FILE') + '</span>') +
+          (vidFrame ? '<video data-media="' + esc(a.id) + '" data-size="thumb" muted playsinline preload="metadata" tabindex="-1"></video>'
+            : thumb ? '<img data-media="' + esc(a.id) + '" data-size="thumb" alt="">' : '<span class="cv-fext">' + esc(ext || 'FILE') + '</span>') +
           (k === 'video' ? '<span class="cv-fplay">▶</span>' : '') + (a.id === cov ? '<span class="cv-fcov">Portada</span>' : '') + '</button>' +
           '<div class="cv-fn" title="' + esc(a.name) + '">' + esc(a.name || a.url) + '<small>' + esc(meta) + '</small></div>' +
           '<div class="cv-facts">' + dl +
@@ -496,6 +629,55 @@
     return h;
   }
 
+  // Comentarios propios: se pueden editar y borrar (Trello solo deja hacerlo a quien los escribió).
+  function isMine(a) {
+    var me = ctx.me && ctx.me();
+    if (!me || !me.id || String(a.id).indexOf('tmp') === 0) return false;
+    return a.idMemberCreator === me.id || (a.memberCreator && a.memberCreator.id === me.id);
+  }
+  function cmtTools(a) {
+    if (!ctx.canWrite() || !isMine(a) || sp.editCmt === a.id) return '';
+    return '<span class="cv-cmt-tools"><button class="cv-lnk" data-act="cmt-edit" data-cmt="' + esc(a.id) + '">Editar</button>' +
+      '<button class="cv-lnk muted" data-act="cmt-del" data-cmt="' + esc(a.id) + '">Eliminar</button></span>';
+  }
+  function cmtBody(a, cls) {
+    if (sp.editCmt === a.id) {
+      return '<div class="cv-cmt-edit">' + rteHtml('cmt-' + a.id, (a.data && a.data.text) || '', 'Comentario') +
+        '<div class="cv-actions"><button class="btn primary cv-sm" data-act="cmt-save" data-cmt="' + esc(a.id) + '">Guardar</button>' +
+        '<button class="btn cv-sm" data-act="cmt-cancel">Cancelar</button><span class="cv-muted"><kbd>⌘</kbd> <kbd>Enter</kbd> guardar</span></div></div>';
+    }
+    return '<div class="' + cls + ' cv-md">' + md(a.data && a.data.text) + '</div>';
+  }
+  function actById(id) { return actionsOf().filter(function (a) { return a.id === id; })[0]; }
+  function saveComment(id, ed) {
+    var a = actById(id);
+    if (!a || !ed) return;
+    var txt = rteMd(ed);
+    if (!txt) { deleteComment(id); return; }
+    if (txt === ((a.data && a.data.text) || '')) { sp.editCmt = null; paint(); return; }
+    if (!needWrite()) return;
+    var old = a.data ? a.data.text : '';
+    a.data = Object.assign({}, a.data, { text: txt, edited: true });
+    sp.editCmt = null; paint(); setBusy(true);
+    ctx.api('PUT', '/actions/' + id, { text: txt }).then(function () { ctx.toast('Comentario editado'); }).catch(function (err) {
+      a.data.text = old; paint();
+      ctx.toast('No se pudo editar el comentario: ' + (err && err.message || err), true);
+    }).then(function () { setBusy(false); });
+  }
+  function deleteComment(id) {
+    var a = actById(id);
+    if (!a || !needWrite()) return;
+    if (!confirm('¿Eliminar este comentario? No se puede deshacer.')) return;
+    var before = full.actions.slice();
+    full.actions = full.actions.filter(function (x) { return x.id !== id; });
+    if (sp.editCmt === id) sp.editCmt = null;
+    paint(); setBusy(true);
+    ctx.api('DELETE', '/actions/' + id).then(function () { ctx.toast('Comentario eliminado'); }).catch(function (err) {
+      full.actions = before; paint();
+      ctx.toast('No se pudo eliminar el comentario: ' + (err && err.message || err), true);
+    }).then(function () { setBusy(false); });
+  }
+
   // Conversación: comentarios y movimientos, del más antiguo al más reciente
   function conversation(acts, nComments, w) {
     var h = '<section class="cv-conv"><div class="cv-side-h"><h3>Conversación' + (full ? ' <span class="cv-muted">' + nComments + ' comentario' + (nComments === 1 ? '' : 's') + '</span>' : '') + '</h3></div>';
@@ -504,15 +686,15 @@
       h += list.length ? list.map(function (a) {
         var m = a.memberCreator || {};
         if (!isComment(a)) return '<div class="cv-act">' + actText(a) + ' <span>· ' + esc(fmtAgo(a.date)) + '</span></div>';
-        return '<div class="cv-msg">' + avatar(m, 28) + '<div><div class="cv-msg-h"><strong>' + esc(m.fullName || '') + '</strong><span class="cv-muted">' + esc(fmtAgo(a.date)) + '</span></div>' +
-          '<div class="cv-bub cv-md">' + md(a.data && a.data.text) + '</div></div></div>';
+        return '<div class="cv-msg" data-cmt="' + esc(a.id) + '">' + avatar(m, 28) + '<div><div class="cv-msg-h"><strong>' + esc(m.fullName || '') + '</strong><span class="cv-muted">' + esc(fmtAgo(a.date)) +
+          (a.data && a.data.edited ? ' · editado' : '') + '</span>' + cmtTools(a) + '</div>' + cmtBody(a, 'cv-bub') + '</div></div>';
       }).join('') : '<div class="cv-muted">Sin comentarios todavía.</div>';
     } else if (!w) {
       h += '<div class="cv-muted">' + ((card.badges && card.badges.comments) ? card.badges.comments + ' comentario(s). ' : '') + 'Autoriza el calendario para ver y escribir comentarios.</div>';
     } else h += '<div class="cv-muted">Cargando…</div>';
     h += '</section></div>';
     if (w) {
-      h += '<form class="cv-comment"><textarea rows="2" data-mention data-keep="comment" placeholder="Escribe un comentario… @ para mencionar"></textarea>' +
+      h += '<form class="cv-comment">' + rteHtml('comment', '', 'Escribe un comentario… @ para mencionar') +
         '<div class="cv-comment-f"><span class="cv-muted"><kbd>⌘</kbd> <kbd>Enter</kbd> para enviar</span><button class="btn primary cv-sm">Enviar</button></div></form>';
     }
     return h;
@@ -806,10 +988,20 @@
     if (mm.menu) mm.menu.remove();
     mm.menu = null; mm.ta = null; mm.items = [];
   }
+  // Texto antes del cursor: en un <textarea> o en el editor visual (nodo de texto donde está el cursor).
+  function caretCtx(ta) {
+    if (!ta.isContentEditable) return ta.selectionStart === ta.selectionEnd ? { before: ta.value.slice(0, ta.selectionStart), caret: ta.selectionStart } : null;
+    var s = window.getSelection();
+    if (!s.rangeCount || !s.isCollapsed) return null;
+    var r = s.getRangeAt(0), n = r.startContainer;
+    if (n.nodeType !== 3 || !ta.contains(n)) return null;
+    return { before: n.nodeValue.slice(0, r.startOffset), caret: r.startOffset, node: n, rect: r.getBoundingClientRect() };
+  }
   function updateMention(ta) {
-    var caret = ta.selectionStart;
-    if (caret !== ta.selectionEnd) { closeMention(); return; }
-    var m = ta.value.slice(0, caret).match(/(^|[\s(])@([\w.\-\u00C0-\u017F]{0,30})$/);
+    var cx = caretCtx(ta);
+    if (!cx) { closeMention(); return; }
+    var caret = cx.caret;
+    var m = cx.before.replace(/\u00a0/g, ' ').match(/(^|[\s(])@([\w.\-\u00C0-\u017F]{0,30})$/);
     if (!m) { closeMention(); return; }
     var items = mentionCandidates(m[2]);
     if (!items.length) { closeMention(); return; }
@@ -825,11 +1017,21 @@
       ta.parentNode.style.position = 'relative';
       ta.parentNode.appendChild(mm.menu);
     }
-    mm.ta = ta; mm.start = caret - m[2].length - 1; mm.items = items;
+    mm.ta = ta; mm.start = caret - m[2].length - 1; mm.items = items; mm.node = cx.node || null;
     if (mm.sel >= items.length) mm.sel = 0;
-    mm.menu.style.top = (ta.offsetTop + ta.offsetHeight + 2) + 'px';
-    mm.menu.style.left = ta.offsetLeft + 'px';
+    if (cx.rect && cx.rect.height) {
+      var pr = ta.parentNode.getBoundingClientRect();
+      mm.menu.style.top = (cx.rect.bottom - pr.top + 4) + 'px';
+      mm.menu.style.left = Math.max(0, Math.min(cx.rect.left - pr.left - 8, pr.width - 240)) + 'px';
+    } else {
+      mm.menu.style.top = (ta.offsetTop + ta.offsetHeight + 2) + 'px';
+      mm.menu.style.left = ta.offsetLeft + 'px';
+    }
     renderMention();
+    // Sin sitio debajo (caja de comentarios al pie): se abre hacia arriba.
+    if (cx.rect && cx.rect.height && cx.rect.bottom + mm.menu.offsetHeight + 8 > window.innerHeight) {
+      mm.menu.style.top = (cx.rect.top - ta.parentNode.getBoundingClientRect().top - mm.menu.offsetHeight - 4) + 'px';
+    }
   }
   function renderMention() {
     mm.menu.innerHTML = '<div class="cv-mmenu-h">Mencionar</div>' + mm.items.map(function (x, i) {
@@ -841,6 +1043,16 @@
   function pickMention(i) {
     var x = mm.items[i], ta = mm.ta;
     if (!x || !ta) return;
+    if (ta.isContentEditable) {
+      var cx = caretCtx(ta);
+      if (!cx || cx.node !== mm.node) { closeMention(); return; }
+      var r = document.createRange();
+      r.setStart(cx.node, mm.start); r.setEnd(cx.node, cx.caret);
+      var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      document.execCommand('insertText', false, '@' + x.username + '\u00a0');
+      closeMention(); ta.focus();
+      return;
+    }
     var caret = ta.selectionStart, ins = '@' + x.username + ' ';
     ta.value = ta.value.slice(0, mm.start) + ins + ta.value.slice(caret);
     var pos = mm.start + ins.length;
@@ -942,13 +1154,21 @@
         var p = $('[data-picker="' + act.slice(5) + '"]');
         if (p) { var wasH = p.hidden; closePops(); p.hidden = !wasH; }
       } else if (act === 'edit-desc') {
-        $('[data-desc]').hidden = true; $('.cv-desc-edit').hidden = false;
-        $('.cv-desc-edit textarea').focus();
-      } else if (act === 'cancel-desc') { var kd = $('[data-keep="desc"]'); if (kd) kd.removeAttribute('data-keep'); paint(); }
-      else if (act === 'save-desc') {
-        var v = $('.cv-desc-edit textarea').value;
-        save('PUT', '/cards/' + card.id, { desc: v }, function (c) { c.desc = v; }, 'Descripción guardada');
-      } else if (act === 'toggle-done') {
+        if (!needWrite()) return;
+        sp.editDesc = true; paint();
+        rteFocusEnd($('[data-keep="desc"]'));
+      } else if (act === 'cancel-desc') { var kd = $('[data-keep="desc"]'); if (kd) kd.removeAttribute('data-keep'); sp.editDesc = false; paint(); }
+      else if (act === 'save-desc') saveDesc();
+      else if (act === 'cmt-edit') {
+        if (!needWrite()) return;
+        sp.editCmt = b.getAttribute('data-cmt'); paint();
+        rteFocusEnd($('[data-keep="cmt-' + sp.editCmt + '"]'));
+      }
+      else if (act === 'cmt-cancel') { sp.editCmt = null; paint(); }
+      else if (act === 'cmt-save') { var cid = b.getAttribute('data-cmt'); saveComment(cid, $('[data-keep="cmt-' + cid + '"]')); }
+      else if (act === 'cmt-del') deleteComment(b.getAttribute('data-cmt'));
+      else if (act === 'archive') archiveCard();
+      else if (act === 'toggle-done') {
         var nv = !card.dueComplete;
         save('PUT', '/cards/' + card.id, { dueComplete: nv }, function (c) { c.dueComplete = nv; });
       }
@@ -1025,6 +1245,12 @@
       if ((e.key === 'j' || e.key === 'k') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.matches('input, textarea, select')) {
         e.preventDefault(); navCard(e.key === 'j' ? 1 : -1); return;
       }
+      if (e.target.classList && e.target.classList.contains('rte-ed') && (e.metaKey || e.ctrlKey)) {
+        var key = e.target.getAttribute('data-keep') || '';
+        if (e.key === 'k' || e.key === 'K') { e.preventDefault(); rteCmd(e.target, 'link'); return; }
+        if (e.key === 'Enter' && key === 'desc') { e.preventDefault(); saveDesc(); return; }
+        if (e.key === 'Enter' && key.indexOf('cmt-') === 0) { e.preventDefault(); saveComment(key.slice(4), e.target); return; }
+      }
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.closest && e.target.closest('.cv-comment')) {
         e.preventDefault();
         var f = e.target.closest('.cv-comment');
@@ -1037,10 +1263,28 @@
         e.stopPropagation();
         if (root.querySelector('.cv-pop:not([hidden])')) { closePops(); return; }
         if (sp.editCopy && e.target.hasAttribute && e.target.hasAttribute('data-copy-ta')) { sp.editCopy = null; paint(); return; }
-        if (e.target.matches('textarea, input')) e.target.blur(); else close();
+        if (e.target.isContentEditable) { var rm = e.target.closest('.rte').querySelector('.rte-menu'); if (rm && !rm.hidden) { rm.hidden = true; return; } }
+        if (e.target.matches('textarea, input') || e.target.isContentEditable) e.target.blur(); else close();
       }
     });
+    // Barra de formato: mousedown para no perder la selección del texto.
+    root.addEventListener('mousedown', function (e) {
+      var tb = e.target.closest && e.target.closest('[data-rte-cmd]');
+      if (!tb) return;
+      e.preventDefault();
+      var ed = tb.closest('.rte').querySelector('.rte-ed');
+      rteCmd(ed, tb.getAttribute('data-rte-cmd'), tb);
+    });
+    // Pegar: solo texto, sin estilos de otras webs.
+    root.addEventListener('paste', function (e) {
+      if (!e.target.closest || !e.target.closest('.rte-ed')) return;
+      var dt = e.clipboardData, txt = dt && dt.getData('text/plain');
+      if (!txt || (dt.files && dt.files.length)) return;
+      e.preventDefault(); e.stopPropagation();
+      document.execCommand('insertText', false, txt);
+    }, true);
     root.addEventListener('input', function (e) {
+      if (e.target.classList.contains('rte-ed')) rteSync(e.target);
       if (e.target.classList.contains('cv-title')) autosize(e.target);
       if (e.target.hasAttribute && e.target.hasAttribute('data-sp-copy')) spCount(e.target);
       if (e.target.hasAttribute && e.target.hasAttribute('data-copy-ta')) {
@@ -1074,17 +1318,17 @@
       e.preventDefault();
       var f = e.target;
       if (f.classList.contains('cv-comment')) {
-        var txt = f.querySelector('textarea').value.trim();
+        var ced = f.querySelector('.rte-ed'), txt = ced ? rteMd(ced) : '';
         if (!txt || !needWrite()) return;
         setBusy(true);
         ctx.api('POST', '/cards/' + card.id + '/actions/comments', { text: txt }).then(function (a) {
           full = full || {};
           full.actions = [a && a.id ? a : { id: 'tmp' + Date.now(), date: new Date().toISOString(), data: { text: txt }, memberCreator: ctx.me() || {} }]
             .concat(full.actions || []);
-          var kc = root.querySelector('[data-keep="comment"]'); if (kc) kc.value = '';
+          var kc = root.querySelector('[data-keep="comment"]'); if (kc) kc.innerHTML = '';
           sp.scrollConv = true;
           paint();
-          var nt = root.querySelector('.cv-comment textarea');
+          var nt = root.querySelector('.cv-comment .rte-ed');
           if (nt) nt.focus();
         }).catch(function (err) { ctx.toast('No se pudo comentar: ' + (err && err.message || err), true); })
           .then(function () { setBusy(false); });
@@ -1104,6 +1348,33 @@
     });
   }
 
+  function saveDesc() {
+    var ed = $('[data-keep="desc"]');
+    if (!ed) return;
+    var v = rteMd(ed);
+    ed.removeAttribute('data-keep');
+    sp.editDesc = false;
+    if (v === String(card.desc || '').trim()) { paint(); return; }
+    save('PUT', '/cards/' + card.id, { desc: v }, function (c) { c.desc = v; }, 'Descripción guardada');
+  }
+  // Archivar: la tarjeta desaparece del calendario (en Trello se puede recuperar desde «Elementos archivados»).
+  function archiveCard() {
+    if (!needWrite()) return;
+    var c = card, name = c.name;
+    c.closed = true;
+    ctx.onChange(c);
+    close();
+    ctx.api('PUT', '/cards/' + c.id, { closed: true }).then(function () {
+      ctx.toast('Tarjeta archivada: «' + name + '»', false, { label: 'Deshacer', fn: function () {
+        c.closed = false; ctx.onChange(c);
+        ctx.api('PUT', '/cards/' + c.id, { closed: false }).then(function () { ctx.toast('Tarjeta recuperada'); })
+          .catch(function (err) { c.closed = true; ctx.onChange(c); ctx.toast('No se pudo recuperar: ' + (err && err.message || err), true); });
+      } });
+    }).catch(function (err) {
+      c.closed = false; ctx.onChange(c);
+      ctx.toast('No se pudo archivar: ' + (err && err.message || err), true);
+    });
+  }
   function closePops() { root.querySelectorAll('.cv-pop').forEach(function (p) { p.hidden = true; }); }
   function navCard(d) {
     var sib = ctx.siblings && ctx.siblings(card);
@@ -1559,7 +1830,7 @@
     ctx.api('GET', '/cards/' + id + '?fields=name,desc,due,start,dueComplete,idList,url,shortUrl' +
       '&checklists=all&attachments=true&attachment_fields=name,url,date,mimeType,isUpload,bytes,previews' +
       '&actions=commentCard,updateCard:idList,updateCard:dueComplete,updateCard:due,addAttachmentToCard,createCard,updateCheckItemStateOnCard' +
-      '&actions_limit=100&action_fields=type,date,data&action_memberCreator_fields=fullName,initials,avatarUrl')
+      '&actions_limit=100&action_fields=type,date,data,idMemberCreator&action_memberCreator_fields=fullName,initials,avatarUrl')
       .then(function (res) {
         if (!card || card.id !== id || !res) return;
         full = { checklists: res.checklists || [], attachments: res.attachments || [], actions: res.actions || [] };
@@ -1613,7 +1884,8 @@
       if (nc.desc == null && card.desc != null) nc.desc = card.desc;
       if (card.shortUrl) nc.shortUrl = card.shortUrl;
       card = nc;
-      if (!(document.activeElement && root.contains(document.activeElement) && document.activeElement.matches('textarea, input'))) paint();
+      var ae = document.activeElement;
+      if (!(ae && root.contains(ae) && (ae.matches('textarea, input') || ae.isContentEditable))) paint();
     },
     current: function () { return card; }
   };
