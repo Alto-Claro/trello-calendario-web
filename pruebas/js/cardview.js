@@ -1242,7 +1242,7 @@
       if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.hasAttribute && e.target.hasAttribute('data-pv-ta')) {
         e.preventDefault(); savePv(); return;
       }
-      if ((e.key === 'j' || e.key === 'k') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.matches('input, textarea, select')) {
+      if ((e.key === 'j' || e.key === 'k') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.isContentEditable && !e.target.matches('input, textarea, select')) {
         e.preventDefault(); navCard(e.key === 'j' ? 1 : -1); return;
       }
       if (e.target.classList && e.target.classList.contains('rte-ed') && (e.metaKey || e.ctrlKey)) {

@@ -1056,7 +1056,7 @@
     });
     document.body.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && e.target.id === 'q') { e.target.blur(); return; }
-      if (e.target.matches('input, select, textarea') || !$('dlg').hidden || window.CalCardView.isOpen() || $('quick')) return;
+      if (e.target.isContentEditable || e.target.matches('input, select, textarea') || !$('dlg').hidden || window.CalCardView.isOpen() || $('quick')) return;
       if (e.key === '/') { e.preventDefault(); $('q').focus(); $('q').select(); return; }
       if (e.key === 'Enter' && e.target.classList.contains('ev')) openCard(e.target.getAttribute('data-id'));
       else if (e.key === 'ArrowLeft') move(-1);
