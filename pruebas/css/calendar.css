@@ -34,6 +34,9 @@ h1 { font-size: 18px; margin: 0 0 0 6px; font-weight: 600; white-space: nowrap; 
 }
 .btn:hover { border-color: var(--muted); }
 .btn.icon { padding: 5px 9px; font-size: 16px; line-height: 1; }
+#refresh { display: inline-flex; align-items: center; padding: 6px 8px; }
+#refresh.spin svg { animation: rspin .8s linear infinite; }
+@keyframes rspin { to { transform: rotate(360deg); } }
 .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
 .btn.active, .seg.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .views .seg { border-radius: 0; margin-left: -1px; }

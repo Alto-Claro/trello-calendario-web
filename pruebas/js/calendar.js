@@ -965,7 +965,13 @@
     $('today').onclick = function () { state.cursor = startOfDay(new Date()); state.monthShown = null; render(); };
     $('prev').onclick = function () { move(-1); };
     $('next').onclick = function () { move(1); };
-    $('refresh').onclick = function () { load().then(function () { toast('Actualizado'); }); };
+    $('refresh').onclick = function () {
+      var b = $('refresh'); if (b.classList.contains('spin')) return;
+      b.classList.add('spin');
+      load().then(function () { toast('Actualizado'); }, function () {}).then(function () { b.classList.remove('spin'); });
+    };
+    // Menú ⋯ (exportar .ics, novedades, diagnóstico): solo en la versión de pruebas
+    if (/\/pruebas\//.test(location.pathname) || /[?&]pruebas=1/.test(location.search)) $('moreW').hidden = false;
     $('detailBtn').onclick = function () {
       state.prefs.detail = !detailOn(); savePrefs(); render();
     };
@@ -974,8 +980,7 @@
       var b = e.target.closest('[data-more]'); if (!b) return;
       $('moreMenu').hidden = true;
       var w = b.getAttribute('data-more');
-      if (w === 'refresh') $('refresh').click();
-      else if (w === 'ics') exportIcs();
+      if (w === 'ics') exportIcs();
       else if (w === 'news' && window.CalWhatsNew) window.CalWhatsNew.show(t);
       else if (w === 'diag') runDiag();
     };
