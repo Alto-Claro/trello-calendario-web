@@ -65,6 +65,20 @@
     return out;
   }
 
+  function outsideTrello() {
+    var show = function () {
+      document.title = 'Calendario';
+      document.body.innerHTML =
+        '<div style="max-width:420px;margin:15vh auto;padding:0 16px;text-align:center;font:15px/1.5 -apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif;color:#172b4d">' +
+        '<div style="font-size:40px">📅</div>' +
+        '<h1 style="font-size:20px;margin:8px 0">El calendario se abre desde Trello</h1>' +
+        '<p style="color:#44546f;margin:0 0 20px">Esta ventana está fuera del tablero y no puede leer tus tarjetas. ' +
+        'Ciérrala y abre el calendario con el botón <b>Calendario</b> del tablero.</p>' +
+        '<a href="https://trello.com" style="display:inline-block;padding:8px 16px;border-radius:6px;background:#0c66e4;color:#fff;text-decoration:none;font-weight:600">Ir a Trello</a></div>';
+    };
+    if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+  }
+
   // Devuelve el "t" del iframe: el real de Trello o el simulado (modo demo).
   function getT() {
     var inTrello = window.top !== window.self && !/[?&]demo=1/.test(location.search);
@@ -77,8 +91,12 @@
       }
       return window.TrelloPowerUp.iframe(opts);
     }
-    if (window.CalMock) return window.CalMock.create();
-    throw new Error('No se pudo inicializar el cliente de Trello');
+    // Datos de ejemplo solo con ?demo=1 o en local. Si alguien abre la página suelta (fuera de
+    // Trello, p. ej. en una ventana aparte), se avisa en vez de enseñar un calendario falso.
+    var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+    if (window.CalMock && (/[?&]demo=1/.test(location.search) || local)) return window.CalMock.create();
+    outsideTrello();
+    throw new Error('Calendario abierto fuera de Trello');
   }
 
   // Adjuntos guardados en Cloudflare R2 (enlaces a <DOWNLOAD_URL>/f/…): se marcan con a.r2 y, si
