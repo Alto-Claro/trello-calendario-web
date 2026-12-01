@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Calendario</title>
-  <link rel="stylesheet" href="./css/calendar.css?v=1795500016">
+  <link rel="stylesheet" href="./css/calendar.css?v=1795500017">
   <script src="https://p.trellocdn.com/power-up.min.js"></script>
 </head>
 <body>
@@ -29,16 +29,15 @@
       <button id="filtersBtn" class="btn">Filtros <span id="fcount" class="pill" hidden></span></button>
       <button id="unschedBtn" class="btn">Sin fecha <span id="ucount" class="pill grey"></span></button>
       <button id="detailBtn" class="switch" role="switch" title="Mostrar etiquetas, lista y miniatura en cada tarjeta"><i></i>Etiquetas</button>
-      <div class="menu-w">
+      <button id="refresh" class="btn icon ghost" aria-label="Recargar tarjetas" title="Recargar tarjetas"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+      <div class="menu-w" id="moreW" hidden>
         <button id="moreBtn" class="btn icon ghost" aria-label="Más opciones" title="Más opciones">⋯</button>
         <div id="moreMenu" class="menu" hidden>
-          <button data-more="refresh">⟳ Recargar tarjetas</button>
           <button data-more="ics">⤓ Exportar a .ics (Google, Outlook, Apple)</button>
           <button data-more="news">✨ Ver novedades</button>
           <button data-more="diag">🩺 Diagnóstico de imágenes</button>
         </div>
       </div>
-      <button id="refresh" hidden></button>
     </div>
   </header>
   <div id="chips" class="chips"></div>
@@ -93,13 +92,13 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <script src="./js/config.js?v=1795500016"></script>
-  <script src="./js/shared.js?v=1795500016"></script>
-  <script src="./js/drive.js?v=1795500016"></script>
-  <script src="./js/mock.js?v=1795500016"></script>
-  <script src="./js/socialpreview.js?v=1795500016"></script>
-  <script src="./js/cardview.js?v=1795500016"></script>
-  <script src="./js/whatsnew.js?v=1795500016"></script>
-  <script src="./js/calendar.js?v=1795500016"></script>
+  <script src="./js/config.js?v=1795500017"></script>
+  <script src="./js/shared.js?v=1795500017"></script>
+  <script src="./js/drive.js?v=1795500017"></script>
+  <script src="./js/mock.js?v=1795500017"></script>
+  <script src="./js/socialpreview.js?v=1795500017"></script>
+  <script src="./js/cardview.js?v=1795500017"></script>
+  <script src="./js/whatsnew.js?v=1795500017"></script>
+  <script src="./js/calendar.js?v=1795500017"></script>
 </body>
 </html>
