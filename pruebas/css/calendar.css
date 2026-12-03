@@ -903,6 +903,8 @@ kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px sol
 .cv-fcov { position: absolute; left: 4px; top: 4px; background: rgba(0,0,0,.6); color: #fff; font-size: 10px; font-weight: 700; border-radius: 4px; padding: 0 5px; }
 .cv-fn { padding: 4px 7px 6px; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cv-fn small { display: block; color: var(--muted); font-weight: 400; }
+.cv-fnew { position: absolute; left: 4px; bottom: 4px; background: var(--accent); color: #fff; font-size: 10px; font-weight: 700; border-radius: 4px; padding: 0 5px; }
+.cv-file:has(.cv-fnew) { box-shadow: 0 0 0 2px var(--accent), var(--shadow); }
 .cv-facts { position: absolute; top: 4px; right: 4px; display: flex; gap: 3px; opacity: 0; transition: opacity .12s; }
 .cv-file:hover .cv-facts, .cv-file:focus-within .cv-facts { opacity: 1; }
 .cv-fa { width: 24px; height: 24px; border-radius: 5px; border: 0; background: rgba(255,255,255,.92); color: #172b4d; display: inline-grid; place-items: center; cursor: pointer;
