@@ -1027,3 +1027,25 @@ kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px sol
 .cv-msg-h, .cv-cmt-h { width: 100%; }
 .cv-cmt-edit { margin-top: 4px; }
 .cv-fth video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+
+/* «Descargar todo» sin intermediario: lista de enlaces */
+.cv-dlo { position: fixed; inset: 0; z-index: 1000; background: rgba(9,30,66,.54); display: grid; place-items: center; padding: 16px; }
+.cv-dlo[hidden] { display: none; }
+.cv-dlo-box { position: relative; background: var(--bg); color: var(--text); border-radius: 12px; width: min(560px, 100%);
+  max-height: calc(100vh - 32px); overflow: auto; padding: 20px 22px; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+.cv-dlo-box h3 { margin: 0 32px 6px 0; font-size: 17px; }
+.cv-dlo-x { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; }
+.cv-dlo-x:hover { background: var(--surface); color: var(--text); }
+.cv-dlo-how { margin: 0 0 14px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.cv-dlo-how b { color: var(--text); }
+.cv-dlo-sub { margin: 14px 0 6px; color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.cv-dlo-l { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; }
+.cv-dlo-l li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; }
+.cv-dlo-l li + li { border-top: 1px solid var(--line); }
+.cv-dlo-l a { flex: 1; min-width: 0; color: var(--accent); font-weight: 600; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-dlo-l a:hover { text-decoration: underline; }
+.cv-dlo-l small { flex: none; color: var(--muted); font-size: 12px; }
+.cv-dlo-ext { flex: none; min-width: 40px; padding: 2px 5px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line);
+  color: var(--muted); font-size: 10px; font-weight: 700; text-align: center; }
+.cv-dlo-ext.k-video { color: #ae2e24; } .cv-dlo-ext.k-image { color: #216e4e; }
