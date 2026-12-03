@@ -609,7 +609,7 @@
         var dl = a.drive && !driveDl(a)
           ? '<a class="cv-fa" href="' + esc(a.url) + '" target="_blank" rel="noopener" title="Abrir">↗</a>'
           : viaWorker(a) ? '<button class="cv-fa" data-act="dl-one" data-att="' + esc(a.id) + '" title="Descargar">↓</button>'
-          : '<a class="cv-fa" href="' + esc(dlUrl(a)) + '" target="_blank" rel="noopener" download="' + esc(a.name || '') + '" title="Descargar">↓</a>';
+          : '<a class="cv-fa" href="' + esc(dlUrl(a)) + '" target="_blank" rel="noopener" download="' + esc(a.name || '') + '" title="' + (a.r2 || driveDl(a) ? 'Descargar' : 'Para descargar: clic derecho → Guardar enlace como…') + '">↓</a>';
         return '<div class="cv-file' + (a.id === cov ? ' is-cover' : '') + '">' +
           '<button class="cv-fth k-' + k + '" data-act="' + open + '" data-att="' + esc(a.id) + '" title="' + esc(a.name) + '">' +
           (vidFrame ? '<video data-media="' + esc(a.id) + '" data-size="thumb" muted playsinline preload="metadata" tabindex="-1"></video>'
@@ -1577,7 +1577,9 @@
       ctx.toast('No se pudo preparar la descarga: ' + (err && err.message ? err.message : err), true);
     });
   }
-  // Sin intermediario: abre cada adjunto (el navegador decide si lo descarga o lo muestra).
+  // «Descargar todo». Con intermediario, una pestaña que guarda cada archivo. Sin él, Trello no deja que el
+  // calendario guarde sus archivos (solo abrirlos, y en pestañas que el navegador bloquea): se enseña una
+  // lista con un enlace por archivo para guardarlo con clic derecho → «Guardar enlace como…».
   function downloadAll() {
     var atts = (full && full.attachments) || card.attachments || [];
     if (!atts.length) return;
@@ -1589,12 +1591,40 @@
       if (links.length) ctx.toast(links.length + ' adjunto(s) son enlaces y no se descargan; ábrelos desde la lista.');
       return;
     }
-    atts.forEach(function (a, i) {
-      setTimeout(function () {
-        clickDownload(a);
-      }, i * 350);
-    });
-    ctx.toast('Abriendo ' + atts.length + ' adjuntos… Si se abren en pestañas, guárdalos con ⌘S.');
+    openDlList(atts);
+  }
+  var dlo = null;
+  function openDlList(atts) {
+    if (!dlo) {
+      dlo = document.createElement('div');
+      dlo.className = 'cv-dlo';
+      dlo.hidden = true;
+      document.body.appendChild(dlo);
+      var closeDl = function () { dlo.hidden = true; dlo.innerHTML = ''; };
+      dlo.addEventListener('click', function (e) { if (e.target === dlo || e.target.closest('.cv-dlo-x')) closeDl(); });
+      document.addEventListener('keydown', function (e) { if (dlo && !dlo.hidden && e.key === 'Escape') { e.stopPropagation(); closeDl(); } }, true);
+    }
+    var mac = /Mac/.test(navigator.platform || navigator.userAgent);
+    var files = atts.filter(function (a) { return a.isUpload !== false || a.r2 || driveDl(a); });
+    var other = atts.filter(function (a) { return files.indexOf(a) === -1; });
+    var row = function (a) {
+      var direct = a.r2 || driveDl(a);
+      var ext = ((a.name || a.url || '').match(/\.([a-z0-9]{1,5})(\?|$)/i) || [, ''])[1].toUpperCase();
+      return '<li><span class="cv-dlo-ext k-' + kindOf(a) + '">' + esc(ext || (a.drive ? 'DRIVE' : 'FILE')) + '</span>' +
+        '<a href="' + esc(direct || a.isUpload !== false ? dlUrl(a) : a.url) + '" target="_blank" rel="noopener"' +
+        (direct ? ' download="' + esc(a.name || '') + '"' : '') + '>' + esc(a.name || a.url) + '</a>' +
+        '<small>' + (a.bytes ? esc(fmtBytes(a.bytes)) : '') + (direct ? (a.bytes ? ' · ' : '') + 'se descarga con un clic' : '') + '</small></li>';
+    };
+    dlo.innerHTML = '<div class="cv-dlo-box" role="dialog" aria-modal="true" aria-labelledby="cvDloT">' +
+      '<button class="cv-dlo-x" aria-label="Cerrar">×</button>' +
+      '<h3 id="cvDloT">Descargar ' + files.length + ' archivo' + (files.length === 1 ? '' : 's') + '</h3>' +
+      '<p class="cv-dlo-how">Haz <b>clic derecho</b> en cada archivo y elige <b>«Guardar enlace como…»</b>' +
+      (mac ? ' (en Safari, «Descargar archivo enlazado»)' : '') + '. Con un clic normal, Trello solo lo abre para verlo.</p>' +
+      (files.length ? '<ol class="cv-dlo-l">' + files.map(row).join('') + '</ol>' : '') +
+      (other.length ? '<p class="cv-dlo-sub">Enlaces (no son archivos)</p><ol class="cv-dlo-l">' + other.map(row).join('') + '</ol>' : '') +
+      '</div>';
+    dlo.hidden = false;
+    var first = dlo.querySelector('.cv-dlo-l a'); if (first) first.focus();
   }
   function clickDownload(a) {
     var el = document.createElement('a');
