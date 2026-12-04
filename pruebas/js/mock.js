@@ -116,7 +116,8 @@
     cards.splice(12, 0, card('Vídeo TikTok receta rápida', 'L2', iso(2, 13), null, ['l6', 'l9', 'l8'], ['m3']));
     var tk = cards[12];
     tk.desc = 'Receta en 30 segundos 🌸 ¿La probáis? #receta #fyp';
-    tk.attachments = [{ id: 'b5', name: 'receta.mp4', url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', mimeType: 'video/mp4', isUpload: true, bytes: 1100000 }];
+    tk.attachments = [{ id: 'b5', name: 'receta.mp4', url: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4', mimeType: 'video/mp4', isUpload: true, bytes: 1100000 },
+      { id: '6930a0000000000000000001', name: 'captura.svg', url: './img/demo/foto1.svg', mimeType: 'image/svg+xml', isUpload: true, bytes: 40000, date: iso(0, 7) }];
     tk.desc = '📅 **Publicación:** 20/11/2026 13:00\n📌 **Estado:** Pendiente\n\n---\n\n## ✍️ Contenido / Copy\n\nReceta en 30 segundos 🌸 ¿La probáis? #receta #fyp\n\n---\n\n## ✍️ Copy · TikTok\n\nPOV: tienes 30 segundos y hambre 🌸 #receta #fyp #parati';
 
     extra[tk.id] = {
@@ -128,7 +129,7 @@
         { id: 'k5', name: 'Aprobación del cliente', state: 'incomplete', pos: 5, idMember: 'm2', due: iso(2, 10) }] }],
       attachments: tk.attachments,
       actions: [
-        { id: 'y5', type: 'commentCard', date: iso(0, 8), data: { text: 'Perfecta. Se lo paso al cliente para aprobar.' }, memberCreator: members[1] },
+        { id: 'y5', type: 'commentCard', date: iso(0, 8), data: { text: 'Perfecta. Se lo paso al cliente para aprobar. Así queda el plano final:\n\n![captura.svg](https://trello.com/1/cards/6930a00000000000000000aa/attachments/6930a0000000000000000001/previews/6930a0000000000000000002/download/captura.svg)' }, memberCreator: members[1] },
         { id: 'y4', type: 'addAttachmentToCard', date: iso(0, 7), data: { attachment: { name: 'receta.mp4' } }, memberCreator: members[2] },
         { id: 'y3', type: 'commentCard', date: iso(-1, 19), data: { text: 'Hecho, subo la versión nueva por la mañana 👍' }, memberCreator: members[2] },
         { id: 'y2', type: 'updateCard', date: iso(-1, 18), data: { listBefore: { name: 'Pendiente' }, listAfter: { name: 'En curso' } }, memberCreator: members[2] },
