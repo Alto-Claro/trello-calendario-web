@@ -295,7 +295,7 @@
   // Archivo subido a Trello entero, como Blob: el script lo lee por trozos (3 a la vez).
   // Si el script publicado aún no tiene «trelloPart», usa «trello» (solo hasta 15 MB).
   function trelloFile(o) {
-    var base = { auth: o.auth, card: o.card, att: o.att };
+    var base = o.jwt ? { jwt: o.jwt, card: o.card, att: o.att } : { auth: o.auth, card: o.card, att: o.att };
     function part(start) { return script(Object.assign({ action: 'trelloPart', start: start }, base)); }
     function b64bytes(b64) { var bin = atob(b64), n = bin.length, u = new Uint8Array(n); for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i); return u; }
     return part(0).then(function (first) {
@@ -317,7 +317,7 @@
         return new Blob(parts, { type: first.type || 'application/octet-stream' });
       });
     }).catch(function (err) {
-      if (!/Acción desconocida/.test(err && err.message || '')) throw err;
+      if (!/Acción desconocida/.test(err && err.message || '') || !o.auth) throw err;
       return script({ action: 'trello', auth: o.auth, card: o.card, att: o.att, full: true })
         .then(function (r) { return fetch(r.src); }).then(function (r) { return r.blob(); });
     });

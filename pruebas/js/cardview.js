@@ -1650,7 +1650,6 @@
     var up = atts.filter(viaWorker), r2 = atts.filter(function (a) { return a.r2 || driveDl(a); });
     var links = atts.filter(function (a) { return !viaWorker(a) && !a.r2 && !driveDl(a); });
     if (!up.length && atts.some(viaScriptDl)) {
-      if (!needWrite()) return;
       scriptDownload(atts.filter(viaScriptDl));
       r2.forEach(function (a, i) { setTimeout(function () { clickDownload(a); }, 400 + i * 600); });
       var nl = atts.length - atts.filter(viaScriptDl).length - r2.length;
@@ -1676,7 +1675,6 @@
   }
   var dlq = [], dlBusy = false, dlBox = null, dlHide = null;
   function scriptDownload(list) {
-    if (!ctx.canWrite()) { ctx.askAuth('Para descargar adjuntos desde el calendario, autoriza una vez el calendario.'); return; }
     list.forEach(function (a) {
       if (dlq.some(function (j) { return j.a.id === a.id && !j.done && !j.err; })) return;
       dlq.push({ a: a, card: card.id, name: attFileName(a), pct: 0, total: a.bytes || 0 });
@@ -1688,11 +1686,18 @@
     var j = dlq.filter(function (x) { return !x.started; })[0];
     if (!j) { clearTimeout(dlHide); dlHide = setTimeout(function () { if (dlq.every(function (x) { return x.done; })) { dlq = []; dlPaint(); } }, 5000); return; }
     dlBusy = true; j.started = true; dlPaint();
-    ctx.authHeader().then(function (auth) {
-      if (!auth) throw new Error('Falta la autorización');
-      return window.CalDrive.trelloFile({ auth: auth, card: j.card, att: j.a.id,
-        onProgress: function (d, t) { j.pct = t ? d / t : 0; j.total = t || j.total; dlPaint(); } });
-    }).then(function (blob) { saveBlob(blob, j.name); j.done = true; })
+    var o = { card: j.card, att: j.a.id, onProgress: function (d, t) { j.pct = t ? d / t : 0; j.total = t || j.total; dlPaint(); } };
+    // Primero con el justificante de Trello (sin autorizar nada); si no se puede, con la autorización de quien descarga.
+    var viaAuth = function (err) {
+      if (!ctx.canWrite()) throw err || new Error('Falta la autorización');
+      return ctx.authHeader().then(function (auth) {
+        if (!auth) throw err || new Error('Falta la autorización');
+        return window.CalDrive.trelloFile(Object.assign({ auth: auth }, o));
+      });
+    };
+    (ctx.jwt ? ctx.jwt() : Promise.reject(null)).then(function (jwt) {
+      return window.CalDrive.trelloFile(Object.assign({ jwt: jwt }, o)).catch(viaAuth);
+    }, function () { return viaAuth(); }).then(function (blob) { saveBlob(blob, j.name); j.done = true; })
       .catch(function (err) { j.err = String(err && err.message || err).slice(0, 140); })
       .then(function () { dlBusy = false; dlPaint(); dlRun(); });
   }
