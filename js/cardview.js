@@ -34,6 +34,8 @@
     var s = String(text == null ? '' : text);
     s = s.replace(/`([^`\n]+)`/g, function (m, c) { return put('<code>' + esc(c) + '</code>'); });
     s = s.replace(/\\([\\`*_{}\[\]()#+\-.!~>|])/g, function (m, c) { return put(esc(c)); });
+    // Imágenes (las que se pegan en un comentario de Trello son adjuntos de la tarjeta).
+    s = s.replace(/!\[([^\]]*)\]\(((?:https?:\/\/|\.\/)[^\s)]+)(?:\s+"[^"]*")?\)/g, function (m, alt, u) { return put(cmtImg(u, alt)); });
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, function (m, t, u) {
       return put('<a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(t) + '</a>');
     });
@@ -54,6 +56,10 @@
       h = h.replace(/\u0000(\d+)\u0000/g, function (m, n) { return keep[+n]; });
     }
     return h;
+  }
+  function attIdFromUrl(u) { var m = String(u).match(/\/attachments\/([0-9a-f]{24})(?:\/previews\/[0-9a-f]{24})?\/download\//i); return m ? m[1] : ''; }
+  function cmtImg(u, alt) {
+    return '<img class="cv-cimg" data-cimg="' + esc(u) + '" data-att="' + esc(attIdFromUrl(u)) + '" alt="' + esc(alt || 'imagen') + '" title="' + esc(alt || '') + '">';
   }
   function md(text) {
     var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n'), out = [], para = [], i = 0;
@@ -97,10 +103,12 @@
     ['bold', '<b>B</b>', 'Negrita (⌘B)'], ['italic', '<i>I</i>', 'Cursiva (⌘I)'], ['strike', '<s>S</s>', 'Tachado'],
     ['code', '&lt;/&gt;', 'Código'], ['|'],
     ['ul', '•≡', 'Lista con viñetas'], ['ol', '1≡', 'Lista numerada'], ['quote', '❝', 'Cita'], ['|'],
-    ['link', '🔗', 'Enlace (⌘K)'], ['mention', '@', 'Mencionar'], ['hr', '―', 'Separador']
+    ['link', '🔗', 'Enlace (⌘K)'], ['mention', '@', 'Mencionar'], ['hr', '―', 'Separador'],
+    ['image', '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>', 'Añadir imagen (también puedes pegarla con ⌘V)']
   ];
   function rteHtml(key, text, placeholder, rows) {
-    return '<div class="rte" data-rte="' + key + '"><div class="rte-tb" role="toolbar">' + RTE_TOOLS.map(function (b) {
+    var isCmt = /^(comment|cmt-)/.test(key);
+    return '<div class="rte" data-rte="' + key + '"><div class="rte-tb" role="toolbar">' + RTE_TOOLS.filter(function (b) { return b[0] !== 'image' || isCmt; }).map(function (b) {
       return b[0] === '|' ? '<span class="rte-sep"></span>' : '<button type="button" class="rte-b" data-rte-cmd="' + b[0] + '" title="' + b[2] + '" tabindex="-1">' + b[1] + '</button>';
     }).join('') + '<div class="rte-menu" hidden>' +
       '<button type="button" data-rte-cmd="p">Texto normal</button><button type="button" data-rte-cmd="h1" class="h1">Título grande</button>' +
@@ -120,6 +128,8 @@
         if (n.nodeType !== 1) return;
         var t = n.tagName.toLowerCase(), st = n.style || {};
         if (t === 'br') { out += '\n'; return; }
+        if (t === 'img') { var src = n.getAttribute('data-cimg'); if (src) out += '![' + (n.getAttribute('alt') || '').replace(/[\[\]]/g, '') + '](' + src + ')'; return; }
+        if (n.hasAttribute('data-cimg-up')) return;
         if (BLOCK.test(t)) { out += '\n' + blocks(n).join('\n') + '\n'; return; }
         if (t === 'code') { out += n.textContent ? '`' + n.textContent + '`' : ''; return; }
         var s = inline(n);
@@ -200,6 +210,8 @@
       if (r) { sel.removeAllRanges(); sel.addRange(r); }
       if (sel.toString()) ex('createLink', url);
       else ex('insertHTML', '<a href="' + esc(url) + '">' + esc(url) + '</a>&nbsp;');
+    } else if (cmd === 'image') {
+      pickCmtImage(ed); return;
     } else if (cmd === 'mention') {
       ex('insertText', ' @');
       mm.sel = 0; updateMention(ed);
@@ -658,6 +670,7 @@
   function saveComment(id, ed) {
     var a = actById(id);
     if (!a || !ed) return;
+    if (ed.querySelector('[data-cimg-up]')) { ctx.toast('Espera a que termine de subir la imagen'); return; }
     var txt = rteMd(ed);
     if (!txt) { deleteComment(id); return; }
     if (txt === ((a.data && a.data.text) || '')) { sp.editCmt = null; paint(); return; }
@@ -866,7 +879,23 @@
     el.src = mediaCacheSync[url] || url;
   }
   var mediaCacheSync = {};
+  function hydrateCmtImgs() {
+    root.querySelectorAll('img[data-cimg]').forEach(function (img) {
+      if (img.getAttribute('data-ok') || img.classList.contains('loading')) return;
+      var url = img.getAttribute('data-cimg');
+      var a = attById(img.getAttribute('data-att')) ||
+        { id: '', url: url, name: img.alt, mimeType: 'image/png', isUpload: /^https:\/\/(api\.)?trello\.com\//.test(url) };
+      img.classList.add('loading'); img.classList.remove('failed');
+      loadInto(img, a, 'cover',
+        function () { img.classList.remove('loading'); img.setAttribute('data-ok', '1'); },
+        function () {
+          img.classList.remove('loading'); img.classList.add('failed');
+          img.title = a.isUpload && !ctx.canWrite() ? 'Autoriza el calendario para ver la imagen' : 'No se pudo cargar la imagen';
+        });
+    });
+  }
   function hydrateMedia(attachments) {
+    hydrateCmtImgs();
     root.querySelectorAll('img[data-media], video[data-media]').forEach(function (img) {
       var a = attById(img.getAttribute('data-media'));
       if (!a) return;
@@ -1085,6 +1114,12 @@
   function bind() {
     root.addEventListener('click', function (e) {
       if (e.target === root) { close(); return; }
+      var ci = e.target.closest && e.target.closest('img.cv-cimg');
+      if (ci && !ci.closest('.rte-ed')) {
+        var cia = attById(ci.getAttribute('data-att'));
+        if (cia) openLightbox(cia.id); else window.open(ci.getAttribute('data-cimg'), '_blank', 'noopener');
+        return;
+      }
       var b = e.target.closest('[data-act]');
       if (!b) return;
       var act = b.getAttribute('data-act');
@@ -1297,8 +1332,11 @@
     });
     // Pegar: solo texto, sin estilos de otras webs.
     root.addEventListener('paste', function (e) {
-      if (!e.target.closest || !e.target.closest('.rte-ed')) return;
+      var ped = e.target.closest && e.target.closest('.rte-ed');
+      if (!ped) return;
       var dt = e.clipboardData, txt = dt && dt.getData('text/plain');
+      var pimgs = [].slice.call((dt && dt.files) || []).filter(isImgFile);
+      if (pimgs.length && isCmtEd(ped)) { e.preventDefault(); e.stopPropagation(); cmtImages(ped, pimgs); return; }
       if (!txt || (dt.files && dt.files.length)) return;
       e.preventDefault(); e.stopPropagation();
       document.execCommand('insertText', false, txt);
@@ -1339,6 +1377,7 @@
       var f = e.target;
       if (f.classList.contains('cv-comment')) {
         var ced = f.querySelector('.rte-ed'), txt = ced ? rteMd(ced) : '';
+        if (ced && ced.querySelector('[data-cimg-up]')) { ctx.toast('Espera a que termine de subir la imagen'); return; }
         if (!txt || !needWrite()) return;
         setBusy(true);
         ctx.api('POST', '/cards/' + card.id + '/actions/comments', { text: txt }).then(function (a) {
@@ -1516,7 +1555,13 @@
       if (!hasFiles(e)) return;
       e.preventDefault(); depth = 0; root.classList.remove('cv-dropping');
       if (!canUp()) { needWrite(); return; }
-      [].slice.call(e.dataTransfer.files || []).forEach(function (f) { uploadFile(card, f); });
+      var ded = e.target.closest && e.target.closest('.rte-ed'), dfs = [].slice.call(e.dataTransfer.files || []);
+      if (ded && isCmtEd(ded) && dfs.some(isImgFile)) {
+        var ri = document.caretRangeFromPoint && document.caretRangeFromPoint(e.clientX, e.clientY);
+        if (ri && ded.contains(ri.startContainer)) { var sl = window.getSelection(); sl.removeAllRanges(); sl.addRange(ri); }
+        cmtImages(ded, dfs.filter(isImgFile)); dfs = dfs.filter(function (f) { return !isImgFile(f); });
+      }
+      dfs.forEach(function (f) { uploadFile(card, f); });
     });
     document.addEventListener('paste', function (e) {
       if (!isOpen() || !canUp()) return;
@@ -1524,8 +1569,7 @@
       if (!files.length) return;
       e.preventDefault();
       files.forEach(function (f) {
-        var named = f.name && f.name !== 'image.png' ? f : new File([f], 'pegado-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.' + ((f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')), { type: f.type });
-        uploadFile(card, named);
+        uploadFile(card, pastedName(f));
       });
     });
   }
@@ -1683,10 +1727,55 @@
     inp.onchange = function () { [].slice.call(inp.files || []).forEach(function (f) { uploadFile(card, f); }); inp.remove(); };
     document.body.appendChild(inp); inp.click();
   }
+  // ───── Imágenes en comentarios: se suben como adjunto de la tarjeta (igual que en Trello) y se enlazan con ![nombre](url) ─────
+  function isImgFile(f) { return /^image\//.test(f.type || ''); }
+  function isCmtEd(ed) { return /^(comment|cmt-)/.test(ed.getAttribute('data-keep') || ''); }
+  function pastedName(f) {
+    return f.name && f.name !== 'image.png' ? f : new File([f], 'pegado-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.' + ((f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')), { type: f.type });
+  }
+  var cimgSeq = 0;
+  function pickCmtImage(ed) {
+    var sel = window.getSelection(), r = sel.rangeCount && ed.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0).cloneRange() : null;
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.style.display = 'none';
+    inp.onchange = function () {
+      var key = ed.getAttribute('data-keep'), cur = root.querySelector('[data-keep="' + key + '"]') || ed;
+      cur.focus();
+      if (r && cur === ed) { sel.removeAllRanges(); sel.addRange(r); } else rteFocusEnd(cur);
+      cmtImages(cur, [].slice.call(inp.files || []).filter(isImgFile));
+      inp.remove();
+    };
+    document.body.appendChild(inp); inp.click();
+  }
+  function cmtImages(ed, files) {
+    if (!files.length) return;
+    if (!needWrite()) return;
+    var key = ed.getAttribute('data-keep');
+    files.forEach(function (f0) {
+      var f = pastedName(f0);
+      if (f.size > TRELLO_MAX_MB * 1048576) { ctx.toast('«' + f.name + '» pesa más de ' + TRELLO_MAX_MB + ' MB: súbela en Archivos.', true); return; }
+      var id = 'ci' + (++cimgSeq);
+      ed.focus();
+      document.execCommand('insertHTML', false, '<span class="cv-cimg-up" contenteditable="false" data-cimg-up="' + id + '">Subiendo ' + esc(f.name) + '…</span>&nbsp;');
+      rteSync(ed);
+      var ph = function () { return root.querySelector('[data-cimg-up="' + id + '"]'); };
+      uploadFile(card, f, {
+        done: function (att) {
+          var el = ph(); if (!el) return;
+          var tmp = document.createElement('span');
+          tmp.innerHTML = cmtImg(att.url, f.name);
+          el.replaceWith(tmp.firstChild);
+          var e2 = root.querySelector('[data-keep="' + key + '"]'); if (e2) rteSync(e2);
+          hydrateCmtImgs();
+        },
+        fail: function () { var el = ph(); if (el) el.remove(); }
+      });
+    });
+  }
   // Destino: Trello (pequeños) · Google Drive (grandes, si hay GOOGLE_CLIENT_ID) · Cloudflare R2 (grandes, si no).
-  function uploadFile(c, file) {
+  function uploadFile(c, file, cb) {
     var big = file.size > TRELLO_MAX_MB * 1048576;
-    var u = { id: 'u' + (++upSeq), card: c.id, c: c, file: file, name: file.name, size: file.size, pct: 0,
+    var u = { id: 'u' + (++upSeq), card: c.id, c: c, file: file, name: file.name, size: file.size, pct: 0, cb: cb,
       dest: !big ? 'trello' : bigToDrive() ? 'drive' : 'r2' };
     if (u.dest === 'r2' && !(upInfo && upInfo.ok)) { ctx.toast('«' + file.name + '» pasa de ' + TRELLO_MAX_MB + ' MB y no hay dónde guardarlo.', true); return; }
     if (u.dest === 'r2' && file.size > upInfo.maxBytes) {
@@ -1715,8 +1804,9 @@
       if (c.badges) c.badges.attachments = (c.badges.attachments || 0) + 1;
       if (card && card.id === c.id) paint();
       ctx.onChange(c);
-      ctx.toast('Subido: ' + file.name);
+      if (u.cb) u.cb.done(att); else ctx.toast('Subido: ' + file.name);
     }).catch(function (err) {
+      if (u.cb) u.cb.fail(err);
       // El permiso de Google caduca a la hora: se vuelve a pedir con el botón y la subida se reintenta.
       if (u.dest === 'drive' && !window.CalDrive.viaScript() && !window.CalDrive.hasToken()) { u.wait = true; u.pct = 0; if (card && card.id === c.id) paint(); return; }
       u.err = 'Error: ' + (err && err.message ? err.message : err).slice(0, 120);
