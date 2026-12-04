@@ -1254,6 +1254,8 @@
           return tok ? 'OAuth oauth_consumer_key="' + C.APP_KEY + '", oauth_token="' + tok + '"' : null;
         });
       },
+      // Justificante firmado por Trello de quien está en el tablero (para descargar sin autorizar).
+      jwt: function () { return t.jwt ? Promise.resolve(t.jwt()) : Promise.reject(new Error('Sin justificante')); },
       canWrite: function () { return state.canWrite; },
       askAuth: function (msg) { askAuth(msg); },
       board: function () { return state.board; },

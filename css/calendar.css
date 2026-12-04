@@ -1058,3 +1058,16 @@ kbd { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; border: 1px sol
 .cv-md img.cv-cimg.failed { min-width: 160px; min-height: 40px; border: 1px dashed var(--line); cursor: pointer; font-size: 12px; color: var(--muted); }
 .rte-ed img.cv-cimg { cursor: default; max-height: 160px; }
 .cv-cimg-up { display: inline-block; padding: 4px 10px; margin: 2px 0; border-radius: 6px; background: var(--surface); color: var(--muted); font-size: 12px; }
+
+/* Bandeja de descargas */
+.cv-dlq { position: fixed; right: 16px; bottom: 16px; width: 300px; max-height: 50vh; overflow: auto; z-index: 3000; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgba(9,30,66,.25); padding: 10px 12px; font-size: 13px; }
+.cv-dlq[hidden] { display: none; }
+.cv-dlq-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cv-dlq-x { border: 0; background: none; font-size: 18px; line-height: 1; cursor: pointer; color: var(--muted); }
+.cv-dlq-n { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.cv-dlq ol { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cv-dlq-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.cv-dlq-s { color: var(--muted); font-size: 12px; }
+.cv-dlq-s .ok { color: var(--ok); }
+.cv-dlq-s .bad { color: var(--danger); }
+.cv-dlq .cv-up-bar { margin-top: 4px; }

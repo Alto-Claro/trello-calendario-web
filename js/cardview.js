@@ -625,7 +625,7 @@
         meta = [meta, when].filter(Boolean).join(' · ');
         var dl = a.drive && !driveDl(a)
           ? '<a class="cv-fa" href="' + esc(a.url) + '" target="_blank" rel="noopener" title="Abrir">↗</a>'
-          : viaWorker(a) ? '<button class="cv-fa" data-act="dl-one" data-att="' + esc(a.id) + '" title="Descargar">↓</button>'
+          : viaWorker(a) || viaScriptDl(a) ? '<button class="cv-fa" data-act="dl-one" data-att="' + esc(a.id) + '" title="Descargar">↓</button>'
           : '<a class="cv-fa" href="' + esc(dlUrl(a)) + '" target="_blank" rel="noopener" download="' + esc(a.name || '') + '" title="' + (a.r2 || driveDl(a) ? 'Descargar' : 'Para descargar: clic derecho → Guardar enlace como…') + '">↓</a>';
         return '<div class="cv-file' + (a.id === cov ? ' is-cover' : '') + '">' +
           '<button class="cv-fth k-' + k + '" data-act="' + open + '" data-att="' + esc(a.id) + '" title="' + esc(a.name) + '">' +
@@ -1173,7 +1173,7 @@
       else if (act === 'drive-view') openDriveViewer(b.getAttribute('data-att'));
       else if (act === 'drive-connect') connectDrive();
       else if (act === 'up-dismiss') { var uid = b.getAttribute('data-up'); uploads = uploads.filter(function (x) { return x.id !== uid; }); paint(); }
-      else if (act === 'dl-one') { var oa = attById(b.getAttribute('data-att')); if (oa) workerDownload([oa], false); }
+      else if (act === 'dl-one') { var oa = attById(b.getAttribute('data-att')); if (oa) { if (viaWorker(oa)) workerDownload([oa], false); else scriptDownload([oa]); } }
       else if (act === 'del-att') deleteAttachment(b.getAttribute('data-att'));
       else if (act === 'sp-net') {
         if (e.target.closest('[data-act]') !== b) return; // botones dentro del móvil (carrusel, vídeo)
@@ -1649,6 +1649,13 @@
     if (!atts.length) return;
     var up = atts.filter(viaWorker), r2 = atts.filter(function (a) { return a.r2 || driveDl(a); });
     var links = atts.filter(function (a) { return !viaWorker(a) && !a.r2 && !driveDl(a); });
+    if (!up.length && atts.some(viaScriptDl)) {
+      scriptDownload(atts.filter(viaScriptDl));
+      r2.forEach(function (a, i) { setTimeout(function () { clickDownload(a); }, 400 + i * 600); });
+      var nl = atts.length - atts.filter(viaScriptDl).length - r2.length;
+      if (nl) ctx.toast(nl + ' adjunto(s) son enlaces y no se descargan.');
+      return;
+    }
     if (up.length) {
       workerDownload(up, true);
       r2.forEach(function (a, i) { setTimeout(function () { clickDownload(a); }, 400 + i * 600); });
@@ -1656,6 +1663,66 @@
       return;
     }
     openDlList(atts);
+  }
+  // ───── Descargas con el script de Google (js/drive.js → trelloFile): se bajan de una en una y se guardan ─────
+  function viaScriptDl(a) { return !a.drive && !a.r2 && a.isUpload !== false && !!(window.CalDrive && window.CalDrive.viaScript()); }
+  function attFileName(a) { var m = String(a.url || '').match(/\/download\/([^?#]+)/); return m ? decodeURIComponent(m[1]) : (a.name || 'archivo'); }
+  function saveBlob(blob, name) {
+    var u = URL.createObjectURL(blob), el = document.createElement('a');
+    el.href = u; el.download = name; el.style.display = 'none';
+    document.body.appendChild(el); el.click(); el.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 120000);
+  }
+  var dlq = [], dlBusy = false, dlBox = null, dlHide = null;
+  function scriptDownload(list) {
+    list.forEach(function (a) {
+      if (dlq.some(function (j) { return j.a.id === a.id && !j.done && !j.err; })) return;
+      dlq.push({ a: a, card: card.id, name: attFileName(a), pct: 0, total: a.bytes || 0 });
+    });
+    dlPaint(); dlRun();
+  }
+  function dlRun() {
+    if (dlBusy) return;
+    var j = dlq.filter(function (x) { return !x.started; })[0];
+    if (!j) { clearTimeout(dlHide); dlHide = setTimeout(function () { if (dlq.every(function (x) { return x.done; })) { dlq = []; dlPaint(); } }, 5000); return; }
+    dlBusy = true; j.started = true; dlPaint();
+    var o = { card: j.card, att: j.a.id, onProgress: function (d, t) { j.pct = t ? d / t : 0; j.total = t || j.total; dlPaint(); } };
+    // Primero con el justificante de Trello (sin autorizar nada); si no se puede, con la autorización de quien descarga.
+    var viaAuth = function (err) {
+      if (!ctx.canWrite()) throw err || new Error('Falta la autorización');
+      return ctx.authHeader().then(function (auth) {
+        if (!auth) throw err || new Error('Falta la autorización');
+        return window.CalDrive.trelloFile(Object.assign({ auth: auth }, o));
+      });
+    };
+    (ctx.jwt ? ctx.jwt() : Promise.reject(null)).then(function (jwt) {
+      return window.CalDrive.trelloFile(Object.assign({ jwt: jwt }, o)).catch(viaAuth);
+    }, function () { return viaAuth(); }).then(function (blob) { saveBlob(blob, j.name); j.done = true; })
+      .catch(function (err) { j.err = String(err && err.message || err).slice(0, 140); })
+      .then(function () { dlBusy = false; dlPaint(); dlRun(); });
+  }
+  function dlPaint() {
+    if (!dlBox) {
+      dlBox = document.createElement('div'); dlBox.className = 'cv-dlq'; document.body.appendChild(dlBox);
+      dlBox.addEventListener('click', function (e) {
+        if (e.target.closest('.cv-dlq-x')) { dlq = dlq.filter(function (j) { return j.started && !j.done && !j.err; }); dlq.forEach(function (j) { j.hidden = true; }); dlPaint(); }
+      });
+    }
+    var list = dlq.filter(function (j) { return !j.hidden; });
+    dlBox.hidden = !list.length;
+    if (!list.length) { dlBox.innerHTML = ''; return; }
+    var left = dlq.filter(function (j) { return !j.done && !j.err; }).length;
+    dlBox.innerHTML = '<div class="cv-dlq-h"><strong>' + (left ? 'Descargando ' + left + ' archivo' + (left === 1 ? '' : 's') + '…' : 'Descargas terminadas') + '</strong>' +
+      '<button class="cv-dlq-x" aria-label="Cerrar" title="Cerrar">×</button></div>' +
+      (left > 1 ? '<p class="cv-dlq-n">Si el navegador pregunta, permite descargar varios archivos.</p>' : '') +
+      '<ol>' + list.map(function (j) {
+        var st = j.done ? '<span class="ok">✓ Descargado</span>'
+          : j.err ? '<span class="bad" title="' + esc(j.err) + '">No se pudo.</span> <a href="' + esc(dlUrl(j.a)) + '" target="_blank" rel="noopener" title="Clic derecho → Guardar enlace como…">Abrir</a>'
+          : !j.started ? '<span>En cola</span>'
+          : '<span>' + Math.round(j.pct * 100) + '%' + (j.total ? ' de ' + fmtBytes(j.total) : '') + '</span>';
+        return '<li><div class="cv-dlq-t" title="' + esc(j.name) + '">' + esc(j.name) + '</div><div class="cv-dlq-s">' + st + '</div>' +
+          (j.started && !j.done && !j.err ? '<div class="cv-up-bar"><i style="width:' + Math.round(j.pct * 100) + '%"></i></div>' : '') + '</li>';
+      }).join('') + '</ol>';
   }
   var dlo = null;
   function openDlList(atts) {

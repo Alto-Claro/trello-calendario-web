@@ -292,8 +292,39 @@
     return tMedia[k];
   }
 
+  // Archivo subido a Trello entero, como Blob: el script lo lee por trozos (3 a la vez).
+  // Si el script publicado aún no tiene «trelloPart», usa «trello» (solo hasta 15 MB).
+  function trelloFile(o) {
+    var base = o.jwt ? { jwt: o.jwt, card: o.card, att: o.att } : { auth: o.auth, card: o.card, att: o.att };
+    function part(start) { return script(Object.assign({ action: 'trelloPart', start: start }, base)); }
+    function b64bytes(b64) { var bin = atob(b64), n = bin.length, u = new Uint8Array(n); for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i); return u; }
+    return part(0).then(function (first) {
+      var total = first.total, size = first.size, parts = [b64bytes(first.b64)], done = first.size;
+      if (o.onProgress) o.onProgress(done, total);
+      var starts = [];
+      for (var s = size; s < total; s += size) starts.push(s);
+      var next = 0;
+      function worker() {
+        if (next >= starts.length) return Promise.resolve();
+        var idx = next++;
+        return part(starts[idx]).then(function (r) {
+          parts[idx + 1] = b64bytes(r.b64); done += r.size;
+          if (o.onProgress) o.onProgress(done, total);
+          return worker();
+        });
+      }
+      return Promise.all([worker(), worker(), worker()]).then(function () {
+        return new Blob(parts, { type: first.type || 'application/octet-stream' });
+      });
+    }).catch(function (err) {
+      if (!/Acción desconocida/.test(err && err.message || '') || !o.auth) throw err;
+      return script({ action: 'trello', auth: o.auth, card: o.card, att: o.att, full: true })
+        .then(function (r) { return fetch(r.src); }).then(function (r) { return r.blob(); });
+    });
+  }
+
   window.CalDrive = {
-    trelloMedia: trelloMedia,
+    trelloMedia: trelloMedia, trelloFile: trelloFile,
     viaScript: viaScript, uploadShared: uploadShared, scriptThumb: scriptThumb, fixImg: fixImg,
     enabled: enabled, parse: parse, fix: fix, thumbUrl: thumbUrl, viewUrl: viewUrl, openUrl: openUrl, dlUrl: dlUrl,
     hasToken: hasToken, connect: connect, warmUp: warmUp, apiThumb: apiThumb, upload: upload
