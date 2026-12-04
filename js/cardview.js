@@ -601,11 +601,16 @@
     }).join('');
     if (attachments.length) {
       var cov = card.cover && card.cover.idAttachment;
-      h += '<div class="cv-files-g">' + attachments.map(function (a) {
+      // Más recientes primero, con la fecha en que se añadieron y «Último» en el más nuevo.
+      var shown = attachments.slice().sort(function (x, y) { return attTime(y) - attTime(x); });
+      var newest = shown.length > 1 ? shown[0].id : null;
+      h += '<div class="cv-files-g">' + shown.map(function (a) {
         var k = kindOf(a), df = driveFile(a), ext = ((a.name || a.url || '').match(/\.([a-z0-9]{1,5})(\?|$)/i) || [, ''])[1].toUpperCase();
         var thumb = k === 'image' || df || k === 'video', vidFrame = k === 'video' && !df && !bestPreview(a);
         var open = k === 'image' ? 'lightbox' : df ? 'drive-view' : k === 'video' ? 'play-v' : 'open-url';
         var meta = a.bytes ? fmtBytes(a.bytes) : (a.drive || a.r2 ? '' : (a.isUpload === false ? 'Enlace' : ''));
+        var when = attTime(a) ? fmtAdded(attTime(a)) : '';
+        meta = [meta, when].filter(Boolean).join(' · ');
         var dl = a.drive && !driveDl(a)
           ? '<a class="cv-fa" href="' + esc(a.url) + '" target="_blank" rel="noopener" title="Abrir">↗</a>'
           : viaWorker(a) ? '<button class="cv-fa" data-act="dl-one" data-att="' + esc(a.id) + '" title="Descargar">↓</button>'
@@ -614,8 +619,9 @@
           '<button class="cv-fth k-' + k + '" data-act="' + open + '" data-att="' + esc(a.id) + '" title="' + esc(a.name) + '">' +
           (vidFrame ? '<video data-media="' + esc(a.id) + '" data-size="thumb" muted playsinline preload="metadata" tabindex="-1"></video>'
             : thumb ? '<img data-media="' + esc(a.id) + '" data-size="thumb" alt="">' : '<span class="cv-fext">' + esc(ext || 'FILE') + '</span>') +
-          (k === 'video' ? '<span class="cv-fplay">▶</span>' : '') + (a.id === cov ? '<span class="cv-fcov">Portada</span>' : '') + '</button>' +
-          '<div class="cv-fn" title="' + esc(a.name) + '">' + esc(a.name || a.url) + '<small>' + esc(meta) + '</small></div>' +
+          (k === 'video' ? '<span class="cv-fplay">▶</span>' : '') + (a.id === cov ? '<span class="cv-fcov">Portada</span>' : '') +
+          (a.id === newest ? '<span class="cv-fnew">Último</span>' : '') + '</button>' +
+          '<div class="cv-fn" title="' + esc(a.name) + (attTime(a) ? '\nAñadido el ' + esc(fmtDateTime(new Date(attTime(a)).toISOString())) : '') + '">' + esc(a.name || a.url) + '<small>' + esc(meta) + '</small></div>' +
           '<div class="cv-facts">' + dl +
           (w && k === 'image' && a.isUpload !== false && !a.drive && a.id !== cov ? '<button class="cv-fa" data-act="set-cover" data-att="' + esc(a.id) + '" title="Usar como portada">★</button>' : '') +
           (w ? '<button class="cv-fa del" data-act="del-att" data-att="' + esc(a.id) + '" title="Eliminar" aria-label="Eliminar">' +
@@ -792,6 +798,20 @@
   function driveFile(a) { return !!(a.drive && a.drive.type !== 'folder'); }
   function driveDl(a) { return !!(a.drive && a.drive.type === 'file'); }
   function bigToDrive() { return !!(window.CalDrive && window.CalDrive.enabled()); }
+  // Cuándo se añadió un adjunto: su fecha o, si no viene, la que lleva su id de Trello.
+  function attTime(a) {
+    var t = a && a.date ? Date.parse(a.date) : NaN;
+    if (isNaN(t) && a && /^[0-9a-f]{24}$/i.test(a.id || '')) t = parseInt(a.id.slice(0, 8), 16) * 1000;
+    return isNaN(t) ? 0 : t;
+  }
+  function fmtAdded(t) {
+    var d = new Date(t), now = new Date(), day = 864e5;
+    var start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var hm = d.toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit' });
+    if (t >= start) return 'hoy ' + hm;
+    if (t >= start - day) return 'ayer ' + hm;
+    return d.toLocaleDateString(ctx.locale, d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + hm;
+  }
   function fmtBytes(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
   function bestPreview(a, minW) {
     var p = (a.previews || []).filter(function (x) { return x.url; }).sort(function (x, y) { return x.width - y.width; });
