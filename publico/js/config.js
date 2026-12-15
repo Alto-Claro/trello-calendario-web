@@ -5,7 +5,7 @@
  * Cada tablero configura su propio servidor de archivos en los ajustes del Power-Up (BOARD_STORAGE).
  */
 window.CAL_CONFIG = {
-  APP_KEY: '',             // API key del Power-Up público «Calendario Libre» (pestaña «Autenticación Trello»)
+  APP_KEY: '9bda955fba87cd61cc1a49aed138b514', // API key del Power-Up público «Calendario Libre» (ID 6b211c36a952369728ce2bb3)
   APP_NAME: 'Calendario Libre',
   APP_AUTHOR: 'Alto y Claro',
   PUBLIC: true,            // versión pública: textos y enlaces de ayuda para cualquier usuario

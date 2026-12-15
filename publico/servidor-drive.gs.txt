@@ -26,7 +26,7 @@ var TABLEROS = [
   'pega-aqui-el-codigo-del-tablero',
 ];
 // Power-Ups cuyos justificantes se aceptan (vacío = cualquiera, como hasta ahora en la agencia).
-var POWER_UPS = [];
+var POWER_UPS = ['6b211c36a952369728ce2bb3']; // Calendario Libre
 
 var ROOT_NAME = 'Calendario Trello';
 var MAX_BYTES = 5 * 1024 * 1024 * 1024; // 5 GB por archivo
