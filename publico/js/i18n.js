@@ -508,22 +508,15 @@
       return j.locale || (j.context && j.context.locale) || null;
     } catch (e) { return null; }
   }
-  function fromIframe() {
-    try {
-      if (window.top === window.self) return null;
-      if (window.TrelloPowerUp && window.TrelloPowerUp.iframe) {
-        var ctx = window.TrelloPowerUp.iframe().getContext();
-        return ctx && ctx.locale || null;
-      }
-    } catch (e) {}
-    return null;
-  }
+  // No crear aquí un TrelloPowerUp.iframe(): en el conector sería un segundo cliente de Trello
+  // que responde «unsupported command» antes que client.js y Trello deja de mostrar los botones.
+  // El idioma de Trello llega luego con fromT(t) en cada capacidad y en getT().
   function param() {
     var m = /[?&]lang=(es|en)\b/i.exec(location.search);
     return m ? m[1].toLowerCase() : null;
   }
   var forced = param();
-  var lang = forced || pick(fromHash()) || pick(fromIframe()) || pick(navigator.language || (navigator.languages || [])[0]) || 'es';
+  var lang = forced || pick(fromHash()) || pick(navigator.language || (navigator.languages || [])[0]) || 'es';
 
   function norm(s) { return String(s).replace(/\s+/g, ' '); }
   function t(s, vars) {
