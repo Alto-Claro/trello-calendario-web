@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-es="Conectar tu Google Drive · Calendario Libre" data-en="Connect your Google Drive · Calendario Libre">Conectar tu Google Drive · Calendario Libre</title>
+  <link rel="stylesheet" href="./paginas.css">
+  <script src="./idioma.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <a class="home" href="./soporte.html"><img src="./img/icon.svg" alt=""> Calendario Libre</a>
+    <div class="langs"><button type="button" data-l="es">Español</button> <button type="button" data-l="en">English</button></div>
+  </header>
+
+  <article lang="es">
+    <h1>Guardar los archivos grandes en tu Google Drive</h1>
+    <p>Trello Free no acepta adjuntos de más de 10 MB. Con estos pasos, los archivos más grandes que subas desde el calendario se guardan en el Google Drive de tu equipo, se comparten con enlace y aparecen en la tarjeta como un adjunto más. Lo hace una sola persona, una vez por equipo, y tarda unos 5 minutos. No hace falta saber programar.</p>
+    <p class="note">Los archivos se guardan en el Drive de quien publica el script, en una carpeta «Calendario Trello». Usa una cuenta del equipo, no una personal, si el Drive debe sobrevivir a la persona.</p>
+
+    <h2>1. Copia el código del tablero</h2>
+    <p>En tu tablero, abre <strong>Power-Ups → Calendario Libre → Ajustes</strong> (el engranaje). Abajo verás «Código de este tablero». Cópialo.</p>
+
+    <h2>2. Crea el script</h2>
+    <ol>
+      <li>Entra en <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> con la cuenta de Google donde quieres guardar los archivos. Se abre un proyecto nuevo.</li>
+      <li>Ponle un nombre arriba a la izquierda, por ejemplo «Calendario Libre · archivos».</li>
+      <li>Borra todo el código que aparece y pega este: <button type="button" class="btn" data-copy>Copiar el código</button> <span data-copied hidden>¡Copiado!</span> (o <a href="./servidor-drive.gs.txt" target="_blank">ábrelo</a> y cópialo a mano).</li>
+      <li>Busca estas líneas, cerca del principio, y pega el código del tablero entre las comillas:
+        <pre>var TABLEROS = [
+  'pega-aqui-el-codigo-del-tablero',
+];</pre>
+        Para usar el mismo Drive en varios tableros, añade una línea por tablero.</li>
+      <li>Pulsa el icono de guardar (💾).</li>
+    </ol>
+
+    <h2>3. Publícalo</h2>
+    <ol>
+      <li>Pulsa <strong>Implementar → Nueva implementación</strong>.</li>
+      <li>En el engranaje de «Seleccionar tipo», elige <strong>Aplicación web</strong>.</li>
+      <li><strong>Ejecutar como:</strong> «Yo». <strong>Quién tiene acceso:</strong> «Cualquier usuario».</li>
+      <li>Pulsa <strong>Implementar</strong> y luego <strong>Autorizar acceso</strong>. Google avisará de que la aplicación no está verificada, porque es tuya: pulsa <strong>Configuración avanzada → Ir a … (no seguro)</strong> y <strong>Permitir</strong>.</li>
+      <li>Copia la <strong>URL de la aplicación web</strong> (acaba en <code>/exec</code>).</li>
+    </ol>
+
+    <h2>4. Pégala en el calendario</h2>
+    <p>Vuelve a los ajustes del Power-Up, pega la URL en <strong>Servidor de archivos grandes</strong> y pulsa <strong>Guardar</strong>. Listo: los archivos de más de 10 MB irán a tu Drive.</p>
+
+    <h2>Preguntas</h2>
+    <p><strong>¿Quién puede subir a mi Drive?</strong> Solo los miembros de los tableros que has puesto en <code>TABLEROS</code>. Trello firma un justificante que lo demuestra, y el script lo comprueba. El calendario nunca envía al script la autorización de Trello de nadie.</p>
+    <p><strong>¿Quién puede ver los archivos?</strong> Cualquiera que tenga el enlace (no aparecen en búsquedas). Si tu Google Workspace no permite compartir fuera de la organización, se comparten solo dentro de ella.</p>
+    <p><strong>Añadí un tablero y no funciona.</strong> Después de cambiar el código, publícalo otra vez sin cambiar la URL: <strong>Implementar → Gestionar implementaciones → ✏️ → Versión: Nueva versión → Implementar</strong>.</p>
+    <p><strong>Quiero otra carpeta o una unidad compartida.</strong> En el script, <strong>Configuración del proyecto → Propiedades del script</strong>, añade <code>ROOT_FOLDER_ID</code> con el ID de la carpeta.</p>
+  </article>
+
+  <article lang="en">
+    <h1>Store large files in your Google Drive</h1>
+    <p>Trello Free doesn't accept attachments over 10 MB. With these steps, larger files you upload from the calendar are stored in your team's Google Drive, shared by link and attached to the card like any other attachment. One person does it, once per team, in about 5 minutes. No coding needed.</p>
+    <p class="note">Files are stored in the Drive of whoever publishes the script, in a "Calendario Trello" folder. Use a team account, not a personal one, if the Drive must outlive that person.</p>
+
+    <h2>1. Copy the board code</h2>
+    <p>On your board, open <strong>Power-Ups → Calendario Libre → Settings</strong> (the gear icon). At the bottom you'll see "Board code". Copy it.</p>
+
+    <h2>2. Create the script</h2>
+    <ol>
+      <li>Go to <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">script.google.com</a> with the Google account where you want to store the files. A new project opens.</li>
+      <li>Name it at the top left, for example "Calendario Libre files".</li>
+      <li>Delete all the code you see and paste this: <button type="button" class="btn" data-copy>Copy the code</button> <span data-copied hidden>Copied!</span> (or <a href="./servidor-drive.gs.txt" target="_blank">open it</a> and copy it by hand).</li>
+      <li>Find these lines near the top and paste the board code between the quotes:
+        <pre>var TABLEROS = [
+  'pega-aqui-el-codigo-del-tablero',
+];</pre>
+        To use the same Drive for several boards, add one line per board.</li>
+      <li>Click the save icon (💾).</li>
+    </ol>
+
+    <h2>3. Publish it</h2>
+    <ol>
+      <li>Click <strong>Deploy → New deployment</strong>.</li>
+      <li>Under the "Select type" gear, choose <strong>Web app</strong>.</li>
+      <li><strong>Execute as:</strong> "Me". <strong>Who has access:</strong> "Anyone".</li>
+      <li>Click <strong>Deploy</strong>, then <strong>Authorize access</strong>. Google will warn that the app isn't verified, because it's yours: click <strong>Advanced → Go to … (unsafe)</strong> and <strong>Allow</strong>.</li>
+      <li>Copy the <strong>Web app URL</strong> (it ends in <code>/exec</code>).</li>
+    </ol>
+
+    <h2>4. Paste it into the calendar</h2>
+    <p>Go back to the Power-Up settings, paste the URL into <strong>Large file server</strong> and click <strong>Save</strong>. Done: files over 10 MB will go to your Drive.</p>
+
+    <h2>Questions</h2>
+    <p><strong>Who can upload to my Drive?</strong> Only members of the boards listed in <code>TABLEROS</code>. Trello signs a token proving it, and the script checks it. The calendar never sends anyone's Trello authorization to the script.</p>
+    <p><strong>Who can see the files?</strong> Anyone with the link (they don't show up in searches). If your Google Workspace doesn't allow sharing outside the organization, they're shared only within it.</p>
+    <p><strong>I added a board and it doesn't work.</strong> After changing the code, publish it again without changing the URL: <strong>Deploy → Manage deployments → ✏️ → Version: New version → Deploy</strong>.</p>
+    <p><strong>I want another folder or a shared drive.</strong> In the script, go to <strong>Project settings → Script properties</strong> and add <code>ROOT_FOLDER_ID</code> with the folder ID.</p>
+  </article>
+
+  <footer>
+    <a href="./soporte.html">Soporte · Support</a>
+    <a href="./privacidad.html">Privacidad · Privacy</a>
+  </footer>
+</main>
+<script>
+  [].forEach.call(document.querySelectorAll('[data-copy]'), function (b) {
+    b.addEventListener('click', function () {
+      fetch('./servidor-drive.gs.txt').then(function (r) { return r.text(); }).then(function (code) {
+        return navigator.clipboard.writeText(code);
+      }).then(function () {
+        var s = b.parentNode.querySelector('[data-copied]'); if (s) s.hidden = false;
+      }).catch(function () { window.open('./servidor-drive.gs.txt', '_blank'); });
+    });
+  });
+</script>
+</body>
+</html>

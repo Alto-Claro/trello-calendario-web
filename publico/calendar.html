@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calendario</title>
+  <link rel="stylesheet" href="./css/calendar.css?v=1795500024">
+  <script src="https://p.trellocdn.com/power-up.min.js"></script>
+</head>
+<body>
+  <header class="toolbar">
+    <div class="nav">
+      <button id="today" class="btn" title="Ir a hoy (T)">Hoy</button>
+      <button id="prev" class="btn icon ghost" aria-label="Anterior" title="Anterior (←)">‹</button>
+      <button id="next" class="btn icon ghost" aria-label="Siguiente" title="Siguiente (→)">›</button>
+      <h1 id="title"></h1>
+    </div>
+    <div class="views seg" role="tablist">
+      <button class="seg-b" data-view="month" title="Mes (M)">Mes</button>
+      <button class="seg-b" data-view="week" title="Semana (S)">Semana</button>
+      <button class="seg-b" data-view="agenda" title="Agenda (A)">Agenda</button>
+    </div>
+    <div class="tools">
+      <label class="search"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="Buscar tarjetas…" aria-label="Buscar"><kbd>/</kbd></label>
+      <label class="selectlike" title="Qué fecha de la tarjeta se usa en el calendario"><small>Fecha:</small><select id="source" aria-label="Fecha que se muestra"></select></label>
+      <label class="selectlike" id="hoursWrap" hidden title="Horas que se ven en la vista Semana"><small>Horario:</small><select id="hours" aria-label="Horario de la semana">
+        <option value="8-20">8 – 20 h</option><option value="7-22">7 – 22 h</option><option value="9-18">9 – 18 h</option><option value="0-24">Todo el día</option>
+      </select></label>
+      <button id="filtersBtn" class="btn">Filtros <span id="fcount" class="pill" hidden></span></button>
+      <button id="unschedBtn" class="btn">Sin fecha <span id="ucount" class="pill grey"></span></button>
+      <button id="detailBtn" class="switch" role="switch" title="Mostrar etiquetas, lista y miniatura en cada tarjeta"><i></i>Etiquetas</button>
+      <button id="refresh" class="btn icon ghost" aria-label="Recargar tarjetas" title="Recargar tarjetas"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+      <div class="menu-w" id="moreW" hidden>
+        <button id="moreBtn" class="btn icon ghost" aria-label="Más opciones" title="Más opciones">⋯</button>
+        <div id="moreMenu" class="menu" hidden>
+          <button data-more="ics">⤓ Exportar a .ics (Google, Outlook, Apple)</button>
+          <button data-more="news">✨ Ver novedades</button>
+          <button data-more="diag">🩺 Diagnóstico de imágenes</button>
+        </div>
+      </div>
+    </div>
+  </header>
+  <div id="chips" class="chips"></div>
+
+  <div id="authBar" class="authbar" hidden>
+    <span>Modo solo lectura. Autoriza para cambiar fechas arrastrando tarjetas.</span>
+    <button id="authBtn" class="btn primary">Autorizar</button>
+  </div>
+
+  <main class="layout">
+    <section id="cal" class="cal" aria-live="polite"></section>
+    <aside id="unsched" class="side" hidden>
+      <h2>Sin fecha</h2>
+      <p class="hint" id="unschedHint">Arrastra una tarjeta a un día para programarla.</p>
+      <div id="unschedList"></div>
+      <div id="overdueWrap" hidden><h3 class="sep">Vencidas sin completar</h3><div id="overdueList"></div></div>
+    </aside>
+    <aside id="filters" class="side" hidden>
+      <h2>Filtros</h2>
+      <label class="chk"><input type="checkbox" id="fCompleted"> Mostrar completadas</label>
+      <label class="chk"><input type="checkbox" id="fWeekends"> Mostrar fines de semana</label>
+      <label class="chk"><input type="checkbox" id="fThumbs"> Mostrar miniaturas (modo Detalles)</label>
+      <h3>Listas</h3><div id="fLists" class="flist"></div>
+      <h3>Etiquetas</h3><div id="fLabels" class="flist"></div>
+      <h3>Miembros</h3><div id="fMembers" class="flist"></div>
+      <button id="fClear" class="btn">Quitar filtros</button>
+    </aside>
+  </main>
+
+  <div id="dlg" class="dlg-wrap" hidden>
+    <div class="dlg" role="dialog" aria-modal="true">
+      <div id="dlgAuth" hidden>
+        <h2>Autoriza el calendario</h2>
+        <p id="authMsg" class="hint"></p>
+        <p class="hint">Se abrirá una ventana de Trello. Solo hay que hacerlo una vez por persona.</p>
+        <div class="dlg-actions">
+          <button type="button" class="btn" data-close>Cancelar</button>
+          <button type="button" id="dlgAuthBtn" class="btn primary">Autorizar</button>
+        </div>
+        <details id="manualAuth" class="manual">
+          <summary>¿No se abre la ventana? Autoriza con un código</summary>
+          <ol class="hint">
+            <li><a id="tokLink" href="#" target="_blank" rel="noopener">Abre esta página de Trello</a> y pulsa <strong>Permitir</strong>.</li>
+            <li>Copia el código que aparece y pégalo aquí:</li>
+          </ol>
+          <div class="tokrow"><input id="tokIn" type="text" placeholder="Pega el código" autocomplete="off" spellcheck="false">
+            <button type="button" id="tokSave" class="btn primary">Guardar</button></div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="./js/config.js?v=1795500024"></script>
+  <script src="./js/shared.js?v=1795500024"></script>
+  <script src="./js/drive.js?v=1795500024"></script>
+  <script src="./js/mock.js?v=1795500024"></script>
+  <script src="./js/socialpreview.js?v=1795500024"></script>
+  <script src="./js/cardview.js?v=1795500024"></script>
+  <script src="./js/whatsnew.js?v=1795500024"></script>
+  <script src="./js/calendar.js?v=1795500024"></script>
+</body>
+</html>

@@ -1,0 +1,335 @@
+/**
+ * Subidas del calendario de Trello al Drive de la agencia (Google Apps Script).
+ *
+ * Se publica como «Aplicación web» con «Ejecutar como: Yo» y «Quién tiene acceso: Cualquier usuario».
+ * Así los archivos se crean en el Drive de la cuenta que publica el script, sea quien sea quien sube,
+ * y quien sube no necesita cuenta de Google.
+ *
+ * Flujo (lo usa js/drive.js):
+ *   1. start  → el script comprueba con Trello que quien sube ve esa tarjeta, crea la carpeta del tablero
+ *               si hace falta y abre una subida "resumable" de Google. Devuelve la dirección de subida.
+ *   2. El navegador envía el archivo DIRECTAMENTE a Google con esa dirección (no pasa por el script).
+ *   3. finish → el script comprueba que el archivo está en su carpeta, lo comparte con enlace y devuelve el enlace.
+ *
+ * Carpeta: «Calendario Trello» en «Mi unidad» (se crea sola), con una subcarpeta por tablero.
+ * Para usar otra carpeta o una unidad compartida: Configuración del proyecto → Propiedades del script →
+ * ROOT_FOLDER_ID = id de la carpeta.
+ *
+ * VERSIÓN PÚBLICA (Power-Up «Calendario Libre» del directorio de Trello)
+ * Cualquiera puede publicar este mismo script en su cuenta de Google y pegar su URL en los ajustes del
+ * Power-Up de su tablero. Entonces el calendario no le manda la autorización de Trello de nadie: solo el
+ * justificante firmado por Trello (t.jwt) que dice quién es y en qué tablero está. Por eso hay que decir
+ * aquí qué tableros pueden subir archivos a este Drive (el código aparece en los ajustes del Power-Up):
+ */
+// (EN) Paste your board code(s) here; it appears in the Power-Up settings.
+var TABLEROS = [
+  'pega-aqui-el-codigo-del-tablero',
+];
+// Power-Ups cuyos justificantes se aceptan (vacío = cualquiera, como hasta ahora en la agencia).
+var POWER_UPS = [];
+
+var ROOT_NAME = 'Calendario Trello';
+var MAX_BYTES = 5 * 1024 * 1024 * 1024; // 5 GB por archivo
+var ORIGINS = ['https://alto-claro.github.io', 'http://localhost:8765'];
+
+function doGet() {
+  return json({ ok: true, service: 'calendario-subidas' });
+}
+
+function doPost(e) {
+  try {
+    var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (req.action === 'start') return json(start(req));
+    if (req.action === 'finish') return json(finish(req));
+    if (req.action === 'thumb') return json(thumb(req));
+    if (req.action === 'trello') return json(trelloMedia(req));
+    if (req.action === 'trelloPart') return json(trelloPart(req));
+    return json({ ok: false, error: 'Acción desconocida' });
+  } catch (err) {
+    return json({ ok: false, error: String(err && err.message || err) });
+  }
+}
+
+// ───── 1. Abrir la subida ─────
+function start(req) {
+  var card = req.jwt ? jwtCard(req) : trelloCard(req.auth, req.card);
+  var name = String(req.name || 'archivo').slice(0, 250);
+  var type = String(req.type || 'application/octet-stream');
+  var size = Number(req.size) || 0;
+  if (size <= 0) throw new Error('Archivo vacío');
+  if (size > MAX_BYTES) throw new Error('El archivo pasa de ' + Math.round(MAX_BYTES / 1073741824) + ' GB');
+  var origin = ORIGINS.indexOf(req.origin) !== -1 ? req.origin : ORIGINS[0];
+
+  var folderId = boardFolder(card.idBoard, req.boardName);
+  var res = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true&fields=id,name,mimeType', {
+    method: 'post',
+    contentType: 'application/json; charset=UTF-8',
+    headers: {
+      Authorization: 'Bearer ' + ScriptApp.getOAuthToken(),
+      'X-Upload-Content-Type': type,
+      'X-Upload-Content-Length': String(size),
+      Origin: origin // así Google deja que el navegador envíe el archivo a esta dirección
+    },
+    payload: JSON.stringify({ name: name, parents: [folderId], mimeType: type, description: 'Tarjeta de Trello: ' + card.shortUrl }),
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() >= 300) throw new Error('Google respondió ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200));
+  var h = res.getAllHeaders(), loc = h.Location || h.location;
+  if (!loc) throw new Error('Google no devolvió la dirección de subida');
+  return { ok: true, uploadUrl: loc };
+}
+
+// ───── 3. Cerrar la subida: compartir y devolver el enlace ─────
+function finish(req) {
+  if (req.jwt) jwtCard(req); else trelloCard(req.auth, req.card);
+  var file = DriveApp.getFileById(String(req.id || ''));
+  if (!inRoot(file)) throw new Error('Ese archivo no es del calendario');
+  if (req.thumb && String(req.thumb).length < 2000000) { // miniatura hecha en el navegador
+    UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + file.getId() + '?supportsAllDrives=true', {
+      method: 'patch', contentType: 'application/json',
+      headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+      payload: JSON.stringify({ contentHints: { thumbnail: { image: String(req.thumb), mimeType: 'image/jpeg' } } }),
+      muteHttpExceptions: true
+    });
+  }
+  var shared = 'anyone';
+  try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
+  catch (err) {
+    try { file.setSharing(DriveApp.Access.DOMAIN_WITH_LINK, DriveApp.Permission.VIEW); shared = 'domain'; }
+    catch (err2) { shared = 'none'; }
+  }
+  return { ok: true, id: file.getId(), name: file.getName(), mimeType: file.getMimeType(),
+    url: 'https://drive.google.com/file/d/' + file.getId() + '/view', shared: shared };
+}
+
+// ───── Miniaturas: Google no da las de los vídeos a quien no es el dueño, así que las sirve el script ─────
+// Solo de archivos del calendario. Devuelve la imagen como data: URL (se guarda 6 h en caché).
+function thumb(req) {
+  var id = String(req.id || ''), w = Math.min(1600, Math.max(100, Number(req.w) || 400));
+  if (!/^[\w-]{10,}$/.test(id)) throw new Error('Archivo no válido');
+  var cache = CacheService.getScriptCache(), key = 't_' + id + '_' + w, hit = cache.get(key);
+  if (hit) return { ok: true, src: hit };
+  if (cache.get('in_' + id) !== '1') {
+    if (!inRoot(DriveApp.getFileById(id))) throw new Error('Ese archivo no es del calendario');
+    cache.put('in_' + id, '1', 21600);
+  }
+  var auth = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() };
+  var meta = JSON.parse(UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '?fields=thumbnailLink&supportsAllDrives=true',
+    { headers: auth }).getContentText());
+  if (!meta.thumbnailLink) return { ok: true, src: null }; // todavía se está procesando
+  var img = UrlFetchApp.fetch(meta.thumbnailLink.replace(/=s\d+$/, '=s' + w), { headers: auth, muteHttpExceptions: true });
+  if (img.getResponseCode() !== 200) return { ok: true, src: null };
+  var blob = img.getBlob();
+  var src = 'data:' + (blob.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(blob.getBytes());
+  if (src.length < 95000) cache.put(key, src, 21600);
+  return { ok: true, src: src };
+}
+
+// ───── Imágenes subidas a Trello: el navegador no puede descargarlas con la autorización (Trello no lo
+// permite fuera de su web) y sin las cookies de Trello (incógnito, Safari…) no se ven. Las descarga el script
+// con la autorización de quien mira (que tiene que poder ver la tarjeta) y las devuelve como data: URL.
+var TRELLO_MAX = 15 * 1024 * 1024;
+function trelloMedia(req) {
+  var auth = req.auth, att = String(req.att || '');
+  trelloCard(auth, req.card); // comprueba que quien pide puede ver la tarjeta
+  if (!/^[0-9a-f]{24}$/i.test(att)) throw new Error('Adjunto no válido');
+  var w = Math.min(1600, Math.max(100, Number(req.w) || 400)), full = !!req.full;
+  var cache = CacheService.getScriptCache(), key = 'tr_' + att + '_' + (full ? 'f' : w), hit = cache.get(key);
+  if (hit) return { ok: true, src: hit };
+  var info = JSON.parse(UrlFetchApp.fetch('https://api.trello.com/1/cards/' + req.card + '/attachments/' + att +
+    '?fields=previews,mimeType,bytes,url,isUpload', { headers: { Authorization: auth } }).getContentText());
+  var url = null;
+  if (!full) {
+    var p = (info.previews || []).filter(function (x) { return x.url; }).sort(function (x, y) { return x.width - y.width; });
+    var pick = p.filter(function (x) { return x.width >= w; })[0] || p[p.length - 1];
+    if (pick) url = pick.url;
+  }
+  if (!url) {
+    if (!info.isUpload) throw new Error('No es un archivo subido a Trello');
+    if (info.bytes > TRELLO_MAX) throw new Error('Archivo demasiado grande para la vista previa');
+    url = info.url;
+  }
+  url = String(url).replace(/^https:\/\/trello\.com\/1\//, 'https://api.trello.com/1/');
+  // Trello redirige la descarga a su almacén: la segunda petición va sin la autorización.
+  var res = UrlFetchApp.fetch(url, { headers: { Authorization: auth }, followRedirects: false, muteHttpExceptions: true });
+  for (var i = 0; i < 3 && res.getResponseCode() >= 300 && res.getResponseCode() < 400; i++) {
+    var h = res.getAllHeaders(), loc = h.Location || h.location;
+    res = UrlFetchApp.fetch(loc, { followRedirects: false, muteHttpExceptions: true });
+  }
+  if (res.getResponseCode() !== 200) throw new Error('Trello respondió ' + res.getResponseCode());
+  var blob = res.getBlob();
+  var src = 'data:' + (blob.getContentType() || info.mimeType || 'application/octet-stream') + ';base64,' + Utilities.base64Encode(blob.getBytes());
+  if (src.length < 95000) cache.put(key, src, 21600);
+  return { ok: true, src: src };
+}
+
+// ───── Descargas: Trello no deja que el calendario guarde sus archivos (solo abrirlos). El script los
+// lee por trozos con la autorización de quien descarga y el navegador los junta y los guarda.
+// Dos formas de pedirlo:
+//  · jwt: el justificante firmado por Trello (t.jwt()) de quien está en el tablero. No hace falta que autorice
+//    nada: el script comprueba la firma y que la tarjeta es de ese tablero, y descarga con el permiso de la
+//    agencia (propiedad del script TRELLO_TOKEN, de una cuenta que esté en los tableros).
+//  · auth: la autorización de Trello de quien descarga (si la tiene).
+var PART = 6 * 1024 * 1024;
+var TRELLO_KEY = PropertiesService.getScriptProperties().getProperty('TRELLO_KEY') || '2c8facb41c1492bf259d70ee05a7b1ae';
+function trelloPart(req) {
+  var card = String(req.card || ''), att = String(req.att || ''), auth, who;
+  if (!/^[0-9a-f]{24}$/i.test(att)) throw new Error('Adjunto no válido');
+  if (!/^[0-9a-f]{24}$/i.test(card)) throw new Error('Tarjeta no válida');
+  if (req.jwt) {
+    var c = trelloJwt(String(req.jwt));
+    if (POWER_UPS.length && POWER_UPS.indexOf(c.idPlugin) === -1) throw new Error('Justificante de otro Power-Up');
+    auth = agencyAuth(); who = 'b:' + c.idBoard;
+  } else { auth = String(req.auth || ''); who = 'a:' + auth; }
+  var cache = CacheService.getScriptCache();
+  var ck = 'tp_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, who + '|' + card + '|' + att));
+  var hit = cache.get(ck), info = hit ? JSON.parse(hit) : null;
+  if (!info) {
+    var cd = trelloCard(auth, card); // comprueba que se puede ver la tarjeta
+    if (req.jwt && cd.idBoard !== c.idBoard) throw new Error('Ese archivo no es de este tablero');
+    var r0 = UrlFetchApp.fetch('https://api.trello.com/1/cards/' + card + '/attachments/' + att +
+      '?fields=name,bytes,url,isUpload,mimeType', { headers: { Authorization: auth }, muteHttpExceptions: true });
+    if (r0.getResponseCode() !== 200) throw new Error('Trello no deja ver ese archivo');
+    var a = JSON.parse(r0.getContentText());
+    if (!a.isUpload) throw new Error('No es un archivo subido a Trello');
+    info = { url: a.url, name: a.name, bytes: a.bytes, type: a.mimeType };
+    cache.put(ck, JSON.stringify(info), 900);
+  }
+  var start = Math.max(0, Math.floor(Number(req.start) || 0)), end = start + PART - 1;
+  var url = String(info.url).replace(/^https:\/\/trello\.com\/1\//, 'https://api.trello.com/1/');
+  var range = 'bytes=' + start + '-' + end;
+  var res = UrlFetchApp.fetch(url, { headers: { Authorization: auth, Range: range }, followRedirects: false, muteHttpExceptions: true });
+  for (var i = 0; i < 3 && res.getResponseCode() >= 300 && res.getResponseCode() < 400; i++) {
+    var h = res.getAllHeaders(), loc = h.Location || h.location;
+    res = UrlFetchApp.fetch(loc, { headers: { Range: range }, followRedirects: false, muteHttpExceptions: true });
+  }
+  var code = res.getResponseCode(), bytes = res.getContent(), total = Number(info.bytes) || 0;
+  if (code === 206) {
+    var cr = res.getAllHeaders()['Content-Range'] || res.getAllHeaders()['content-range'] || '';
+    var m = /\/(\d+)$/.exec(cr); if (m) total = Number(m[1]);
+  } else if (code === 200) {
+    total = bytes.length; // el almacén no aceptó el trozo: ha mandado el archivo entero
+    bytes = bytes.slice(start, Math.min(bytes.length, end + 1));
+  } else throw new Error('Trello respondió ' + code);
+  return { ok: true, start: start, size: bytes.length, total: total, name: info.name, type: info.type, b64: Utilities.base64Encode(bytes) };
+}
+
+// ───── Permiso de la agencia y justificantes de Trello (JWT RS256) ─────
+function agencyAuth() {
+  var tok = PropertiesService.getScriptProperties().getProperty('TRELLO_TOKEN');
+  if (!tok) throw new Error('Falta el permiso de la agencia (TRELLO_TOKEN)');
+  return 'OAuth oauth_consumer_key="' + TRELLO_KEY + '", oauth_token="' + tok.trim() + '"';
+}
+function b64uBytes(s) {
+  s = String(s).replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return Utilities.base64Decode(s);
+}
+function trelloJwt(jwt) {
+  var p = jwt.split('.');
+  if (p.length !== 3) throw new Error('Justificante no válido');
+  var head = JSON.parse(Utilities.newBlob(b64uBytes(p[0])).getDataAsString());
+  var body = JSON.parse(Utilities.newBlob(b64uBytes(p[1])).getDataAsString());
+  if (head.alg !== 'RS256') throw new Error('Justificante no válido');
+  if (body.iss !== 'trello' || !body.idBoard || !body.idMember) throw new Error('Justificante no válido');
+  if (!body.exp || body.exp * 1000 < Date.now()) throw new Error('El justificante ha caducado');
+  var keys = jwtKeys(false), ok = keys.some(function (k) { return rsaVerify(k, p[0] + '.' + p[1], b64uBytes(p[2])); });
+  if (!ok) { keys = jwtKeys(true); ok = keys.some(function (k) { return rsaVerify(k, p[0] + '.' + p[1], b64uBytes(p[2])); }); }
+  if (!ok) throw new Error('La firma del justificante no es válida');
+  return body;
+}
+function jwtKeys(fresh) {
+  var cache = CacheService.getScriptCache(), hit = !fresh && cache.get('jwt_keys');
+  if (hit) return JSON.parse(hit);
+  var keys = JSON.parse(UrlFetchApp.fetch('https://api.trello.com/1/resource/jwt-public-keys').getContentText()).keys || [];
+  cache.put('jwt_keys', JSON.stringify(keys), 14400);
+  return keys;
+}
+function derAt(b, i) {
+  var tag = b[i++] & 255, len = b[i++] & 255;
+  if (len & 0x80) { var n = len & 0x7f; len = 0; while (n--) len = len * 256 + (b[i++] & 255); }
+  return { tag: tag, start: i, end: i + len };
+}
+function hexOf(b, s, e) { var h = ''; for (var i = s; i < e; i++) h += ('0' + (b[i] & 255).toString(16)).slice(-2); return h; }
+function rsaVerify(pem, input, sig) {
+  var der = Utilities.base64Decode(String(pem).replace(/-----[^-]+-----|\s/g, ''));
+  var top = derAt(der, 0), alg = derAt(der, top.start), bit = derAt(der, alg.end);
+  var seq = derAt(der, bit.start + 1), nI = derAt(der, seq.start), eI = derAt(der, nI.end);
+  var nHex = hexOf(der, nI.start, nI.end).replace(/^(00)+/, ''), n = BigInt('0x' + nHex), e = BigInt('0x' + hexOf(der, eI.start, eI.end));
+  var k = Math.ceil(nHex.length / 2), sHex = hexOf(sig, 0, sig.length);
+  if (!sHex || sig.length !== k) return false;
+  var r = BigInt(1), b = BigInt('0x' + sHex) % n, x = e, zero = BigInt(0), one = BigInt(1), two = BigInt(2);
+  while (x > zero) { if (x % two === one) r = r * b % n; x = x / two; b = b * b % n; }
+  var got = r.toString(16); while (got.length < k * 2) got = '0' + got;
+  var digest = hexOf(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, input, Utilities.Charset.UTF_8), 0, 32);
+  var tail = '003031300d060960864801650304020105000420' + digest;
+  var want = '0001' + new Array(k - 2 - tail.length / 2 + 1).join('ff') + tail;
+  return got === want;
+}
+
+// ───── Subidas con justificante (versión pública): el tablero tiene que estar en TABLEROS ─────
+// Si el script tiene TRELLO_TOKEN (propiedad), además comprueba que la tarjeta es de ese tablero.
+function jwtCard(req) {
+  var c = trelloJwt(String(req.jwt));
+  if (POWER_UPS.length && POWER_UPS.indexOf(c.idPlugin) === -1) throw new Error('Justificante de otro Power-Up');
+  var allowed = TABLEROS.concat(String(PropertiesService.getScriptProperties().getProperty('TABLEROS') || '').split(/[\s,]+/))
+    .map(function (x) { return String(x).trim(); }).filter(String);
+  if (allowed.indexOf(c.idBoard) === -1) throw new Error('Este tablero no tiene permiso para subir a este Drive (código ' + c.idBoard + ')');
+  var cardId = String(req.card || '');
+  if (!/^[0-9a-f]{24}$/i.test(cardId)) throw new Error('Tarjeta no válida');
+  if (PropertiesService.getScriptProperties().getProperty('TRELLO_TOKEN')) {
+    var cd = trelloCard(agencyAuth(), cardId);
+    if (cd.idBoard !== c.idBoard) throw new Error('Esa tarjeta no es de este tablero');
+    return cd;
+  }
+  return { idBoard: c.idBoard, shortUrl: 'https://trello.com/c/' + cardId };
+}
+
+// ───── Comprobación con Trello: quien sube tiene que poder ver la tarjeta ─────
+function trelloCard(auth, cardId) {
+  if (!auth || !/^OAuth /.test(auth)) throw new Error('Falta la autorización de Trello');
+  if (!/^[0-9a-f]{24}$/i.test(String(cardId || ''))) throw new Error('Tarjeta no válida');
+  var res = UrlFetchApp.fetch('https://api.trello.com/1/cards/' + cardId + '?fields=idBoard,shortUrl', {
+    headers: { Authorization: auth }, muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) throw new Error('Trello no deja ver esa tarjeta con tu cuenta');
+  return JSON.parse(res.getContentText());
+}
+
+// ───── Carpetas ─────
+function rootFolder() {
+  var props = PropertiesService.getScriptProperties();
+  var id = props.getProperty('ROOT_FOLDER_ID');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { /* borrada: se crea otra */ } }
+  var f = DriveApp.createFolder(ROOT_NAME);
+  props.setProperty('ROOT_FOLDER_ID', f.getId());
+  return f;
+}
+function boardFolder(boardId, boardName) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var props = PropertiesService.getScriptProperties(), k = 'BOARD_' + boardId, id = props.getProperty(k);
+    if (id) { try { var f0 = DriveApp.getFolderById(id); if (!f0.isTrashed()) return id; } catch (e) { /* no existe */ } }
+    var name = String(boardName || boardId).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 120);
+    var f = rootFolder().createFolder(name);
+    props.setProperty(k, f.getId());
+    return f.getId();
+  } finally { lock.releaseLock(); }
+}
+function inRoot(file) {
+  var rootId = rootFolder().getId(), seen = 0, queue = [file.getParents()];
+  while (queue.length && seen < 20) {
+    var it = queue.shift();
+    while (it.hasNext()) {
+      var p = it.next(); seen++;
+      if (p.getId() === rootId) return true;
+      queue.push(p.getParents());
+    }
+  }
+  return false;
+}
+
+function json(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
