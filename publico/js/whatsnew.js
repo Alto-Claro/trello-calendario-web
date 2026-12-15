@@ -6,6 +6,7 @@
  * Para verla otra vez al probar: añade ?novedades=1 a la URL del calendario. */
 (function () {
   'use strict';
+  var T = window.CalI18n.t;
 
   var VERSION = '2026-11-30-comentarios';
   var KEY = 'novedades';
@@ -58,11 +59,11 @@
     var w = document.createElement('div');
     w.className = 'wn-wrap';
     w.innerHTML = '<div class="wn" role="dialog" aria-modal="true" aria-labelledby="wn-t">' +
-      '<p class="wn-k">Novedades</p><h2 id="wn-t">El calendario se ha renovado</h2><ul>' +
+      '<p class="wn-k">' + T('Novedades') + '</p><h2 id="wn-t">' + T('El calendario se ha renovado') + '</h2><ul>' +
       ITEMS.map(function (it) {
-        return '<li><span class="wn-i" aria-hidden="true">' + it.ico + '</span><div><strong>' + esc(it.t) + '</strong><span>' + esc(it.d) + '</span></div></li>';
+        return '<li><span class="wn-i" aria-hidden="true">' + it.ico + '</span><div><strong>' + esc(T(it.t)) + '</strong><span>' + esc(T(it.d)) + '</span></div></li>';
       }).join('') +
-      '</ul><div class="wn-f"><button class="btn primary" data-wn-ok>Entendido</button></div></div>';
+      '</ul><div class="wn-f"><button class="btn primary" data-wn-ok>' + T('Entendido') + '</button></div></div>';
     function close() { w.remove(); document.removeEventListener('keydown', onKey, true); markSeen(t); }
     function onKey(e) { if (e.key === 'Escape' || e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); close(); } }
     w.addEventListener('click', function (e) { if (e.target === w || e.target.closest('[data-wn-ok]')) close(); });

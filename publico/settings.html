@@ -65,12 +65,15 @@
     <button type="submit" class="mod-primary">Guardar</button>
   </form>
 
-  <script src="./js/config.js?v=1795500024"></script>
-  <script src="./js/shared.js?v=1795500024"></script>
-  <script src="./js/mock.js?v=1795500024"></script>
+  <script src="./js/i18n.js?v=1795500025"></script>
+  <script src="./js/config.js?v=1795500025"></script>
+  <script src="./js/shared.js?v=1795500025"></script>
+  <script src="./js/mock.js?v=1795500025"></script>
   <script>
     (function () {
       var t = CalShared.getT();
+      var T = CalI18n.t;
+      CalI18n.apply(document);
       var $ = function (id) { return document.getElementById(id); };
       var NUM = ['weekStart', 'defaultHour', 'agendaDays'];
       var BOOL = ['showWeekends', 'showCompleted'];
@@ -90,9 +93,9 @@
           $('uploadUrl').value = cfg.uploadUrl || '';
           $('boardId').textContent = r[1].id || '';
         }
-        var opts = [['due', 'Vencimiento'], ['start', 'Fecha de inicio'], ['range', 'Rango inicio → vencimiento']];
+        var opts = [['due', T('Vencimiento')], ['start', T('Fecha de inicio')], ['range', T('Rango inicio → vencimiento')]];
         (r[1].customFields || []).forEach(function (cf) {
-          if (cf.type === 'date') opts.push(['cf:' + cf.id, 'Campo personalizado: ' + cf.name]);
+          if (cf.type === 'date') opts.push(['cf:' + cf.id, T('Campo personalizado: {name}', { name: cf.name })]);
         });
         $('dateSource').innerHTML = opts.map(function (o) {
           return '<option value="' + o[0] + '">' + o[1].replace(/</g, '&lt;') + '</option>';
@@ -104,7 +107,7 @@
 
         if (!t.memberCanWriteToModel || !t.memberCanWriteToModel('board')) {
           document.querySelector('button').disabled = true;
-          document.querySelector('button').textContent = 'Solo los miembros con permiso de edición pueden guardar';
+          document.querySelector('button').textContent = T('Solo los miembros con permiso de edición pueden guardar');
         }
         if (t.sizeTo) t.sizeTo('#f');
       });

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="0 0 144 144"><g transform="scale(2.25)">
+<defs><clipPath id="c"><rect width="64" height="64" rx="12"/></clipPath></defs>
+<g clip-path="url(#c)">
+<rect width="64" height="64" fill="#f1efe8"/>
+<rect width="64" height="18" fill="#e8312f"/>
+<rect x="11" y="3" width="5" height="10" rx="2.5" fill="#d9d9d9"/>
+<rect x="23" y="3" width="5" height="10" rx="2.5" fill="#d9d9d9"/>
+<rect x="36" y="3" width="5" height="10" rx="2.5" fill="#d9d9d9"/>
+<rect x="48" y="3" width="5" height="10" rx="2.5" fill="#d9d9d9"/>
+<g fill="#c9c6bd">
+<rect x="9" y="25" width="9" height="8" rx="2"/><rect x="21" y="25" width="9" height="8" rx="2"/><rect x="34" y="25" width="9" height="8" rx="2"/><rect x="46" y="25" width="9" height="8" rx="2"/>
+<rect x="9" y="37" width="9" height="8" rx="2"/><rect x="34" y="37" width="9" height="8" rx="2"/><rect x="46" y="37" width="9" height="8" rx="2"/>
+<rect x="9" y="49" width="9" height="8" rx="2"/><rect x="21" y="49" width="9" height="8" rx="2"/><rect x="34" y="49" width="9" height="8" rx="2"/>
+</g>
+<rect x="21" y="37" width="9" height="8" rx="2" fill="#0c66e4"/>
+<rect x="46" y="49" width="9" height="8" rx="2" fill="#4bce97"/>
+</g>
+<rect x="0.5" y="0.5" width="63" height="63" rx="11.5" fill="none" stroke="#c9c6bd" stroke-width="1"/>
+</g></svg>

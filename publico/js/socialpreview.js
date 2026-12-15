@@ -10,6 +10,7 @@
  * Las imágenes usan <img data-media> para que cardview las cargue con su lógica habitual. */
 (function () {
   'use strict';
+  var T = window.CalI18n.t;
 
   var NETS = {
     instagram: { name: 'Instagram', limit: 2200, fold: 125, re: /instagram|^ig$/i },
@@ -47,7 +48,7 @@
       var ok = fmts.filter(function (f) { return SUPPORTS[net].indexOf(f) !== -1; });
       if (!ok.length) ok = [SUPPORTS[net][0]];
       ok.forEach(function (fmt) {
-        var label = NETS[net].name + (FMTS[fmt] ? ' · ' + (net === 'youtube' && fmt === 'reel' ? 'Short' : FMTS[fmt].name) : '');
+        var label = NETS[net].name + (FMTS[fmt] ? ' · ' + (net === 'youtube' && fmt === 'reel' ? 'Short' : T(FMTS[fmt].name)) : '');
         out.push({ key: net + ':' + fmt, net: net, fmt: fmt, label: label });
       });
     });
@@ -127,12 +128,12 @@
   }
   function caption(text, net, expanded, esc) {
     var cut = NETS[net].fold;
-    if (!text) return '<span class="sp-empty">Escribe el texto del post en la descripción de la tarjeta.</span>';
+    if (!text) return '<span class="sp-empty">' + T('Escribe el texto del post en la descripción de la tarjeta.') + '</span>';
     if (expanded || text.length <= cut) return rich(text, esc);
     return rich(text.slice(0, cut).replace(/\s+\S*$/, ''), esc) +
-      '… <button class="sp-more" data-act="sp-more">' + (net === 'linkedin' ? 'ver más' : 'más') + '</button>';
+      '… <button class="sp-more" data-act="sp-more">' + (net === 'linkedin' ? T('ver más') : T('más')) + '</button>';
   }
-  function fmtN(n) { return n.toLocaleString('es-ES'); }
+  function fmtN(n) { return n.toLocaleString(window.CalI18n.locale); }
 
   // Medio del post: imágenes y vídeos adjuntos, por orden (la portada primero).
   function mediaList(card, atts, kindOf) {
@@ -142,11 +143,11 @@
     return m;
   }
   function mediaEl(a, o) {
-    if (!a) return '<div class="sp-media-ph">Sin imagen ni vídeo adjunto</div>';
+    if (!a) return '<div class="sp-media-ph">' + T('Sin imagen ni vídeo adjunto') + '</div>';
     if (o.kindOf(a) === 'video') {
       if (a.drive) {
         return '<img data-media="' + o.esc(a.id) + '" data-size="cover" alt="' + o.esc(a.name || '') + '">' +
-          '<button class="sp-vbadge" data-act="drive-view" data-att="' + o.esc(a.id) + '" aria-label="Reproducir">▶</button>';
+          '<button class="sp-vbadge" data-act="drive-view" data-att="' + o.esc(a.id) + '" aria-label="' + T('Reproducir') + '">▶</button>';
       }
       if (a.isUpload === false) {
         var pv = o.bestPreview(a);
@@ -164,8 +165,8 @@
     var h = '<div class="sp-media" style="aspect-ratio:' + ratio + '">' + mediaEl(media[i], o);
     if (media.length > 1) {
       h += '<span class="sp-count">' + (i + 1) + '/' + media.length + '</span>';
-      if (i > 0) h += '<button class="sp-nav prev" data-act="sp-slide" data-to="' + (i - 1) + '" aria-label="Anterior">‹</button>';
-      if (i < media.length - 1) h += '<button class="sp-nav next" data-act="sp-slide" data-to="' + (i + 1) + '" aria-label="Siguiente">›</button>';
+      if (i > 0) h += '<button class="sp-nav prev" data-act="sp-slide" data-to="' + (i - 1) + '" aria-label="' + T('Anterior') + '">‹</button>';
+      if (i < media.length - 1) h += '<button class="sp-nav next" data-act="sp-slide" data-to="' + (i + 1) + '" aria-label="' + T('Siguiente') + '">›</button>';
     }
     h += '</div>';
     if (media.length > 1) {
@@ -195,7 +196,7 @@
       '<span>' + I.heart + '</span><span>' + I.chat + '</span><span>' + I.send + '</span><span>' + I.save + '</span></div>' +
       '<div class="sp-overlay bottom"><div class="sp-who">' + (net === 'tiktok' ? '' : av(o.account, 26)) + '<strong>' + o.esc(who) + '</strong></div>' +
       '<div class="sp-cap">' + caption(text, net, o.expanded, o.esc) + '</div>' +
-      '<div class="sp-music">' + I.music + ' Audio original · ' + o.esc(o.account.name) + '</div></div></div></div>';
+      '<div class="sp-music">' + I.music + ' ' + T('Audio original') + ' · ' + o.esc(o.account.name) + '</div></div></div></div>';
   }
   function story(o, media, net) {
     var n = Math.max(1, Math.min(media.length, 10)), i = Math.min(o.slide || 0, n - 1);
@@ -203,9 +204,9 @@
     var h = '<div class="sp-story"><div class="sp-media" style="aspect-ratio:9/16">' + mediaEl(media[i], o);
     h += '<div class="sp-bars">' + Array.apply(null, Array(n)).map(function (_, k) { return '<i' + (k <= i ? ' class="on"' : '') + '></i>'; }).join('') + '</div>';
     h += '<div class="sp-overlay top">' + av(o.account, 28) + '<strong>' + o.esc(who) + '</strong><span class="sp-ago">' + o.esc(o.whenShort) + '</span></div>';
-    if (i > 0) h += '<button class="sp-nav prev" data-act="sp-slide" data-to="' + (i - 1) + '" aria-label="Anterior">‹</button>';
-    if (i < n - 1) h += '<button class="sp-nav next" data-act="sp-slide" data-to="' + (i + 1) + '" aria-label="Siguiente">›</button>';
-    h += '<div class="sp-reply"><span>Enviar mensaje</span>' + I.heart + I.send + '</div>';
+    if (i > 0) h += '<button class="sp-nav prev" data-act="sp-slide" data-to="' + (i - 1) + '" aria-label="' + T('Anterior') + '">‹</button>';
+    if (i < n - 1) h += '<button class="sp-nav next" data-act="sp-slide" data-to="' + (i + 1) + '" aria-label="' + T('Siguiente') + '">›</button>';
+    h += '<div class="sp-reply"><span>' + T('Enviar mensaje') + '</span>' + I.heart + I.send + '</div>';
     return h + '</div></div>';
   }
 
@@ -227,7 +228,7 @@
       '</strong><div class="sp-muted">' + o.esc(o.when) + ' · 🌐</div></div></div>';
     h += '<div class="sp-cap">' + caption(text, 'linkedin', o.expanded, o.esc) + '</div>';
     if (media.length) h += carousel(media, o, o.fmt === 'carousel' || media.length > 1 ? '1/1' : '1.2/1');
-    h += '<div class="sp-acts wide"><span>' + I.thumb + 'Recomendar</span><span>' + I.chat + 'Comentar</span><span>' + I.repost + 'Compartir</span><span>' + I.send + 'Enviar</span></div>';
+    h += '<div class="sp-acts wide"><span>' + I.thumb + T('Recomendar') + '</span><span>' + I.chat + T('Comentar') + '</span><span>' + I.repost + T('Compartir') + '</span><span>' + I.send + T('Enviar') + '</span></div>';
     return h + '</div>';
   }
   function facebook(o, media, text) {
@@ -237,7 +238,7 @@
       '</strong><div class="sp-muted">' + o.esc(o.when) + ' · 🌐</div></div><span class="sp-dotsmenu">···</span></div>';
     h += '<div class="sp-cap">' + caption(text, 'facebook', o.expanded, o.esc) + '</div>';
     if (media.length) h += carousel(media, o, '1/1');
-    h += '<div class="sp-acts wide"><span>' + I.thumb + 'Me gusta</span><span>' + I.chat + 'Comentar</span><span>' + I.send + 'Compartir</span></div>';
+    h += '<div class="sp-acts wide"><span>' + I.thumb + T('Me gusta') + '</span><span>' + I.chat + T('Comentar') + '</span><span>' + I.send + T('Compartir') + '</span></div>';
     return h + '</div>';
   }
   function x(o, media, text) {
@@ -257,7 +258,7 @@
     return '<div class="sp-yt"><div class="sp-media" style="aspect-ratio:16/9">' + mediaEl(media[0], o) + '</div>' +
       '<div class="sp-yt-t">' + o.esc(o.card.name) + '</div>' +
       '<div class="sp-top">' + av(o.account, 32) + '<div><strong>' + o.esc(o.account.name) + '</strong></div>' +
-      '<span class="sp-yt-sub">Suscribirse</span></div>' +
+      '<span class="sp-yt-sub">' + T('Suscribirse') + '</span></div>' +
       '<div class="sp-yt-d"><div class="sp-muted">' + o.esc(o.when) + '</div>' + caption(text, 'youtube', o.expanded, o.esc) + '</div></div>';
   }
   var RENDER = { instagram: instagram, tiktok: tiktok, youtube: youtube, linkedin: linkedin, facebook: facebook, x: x };
@@ -266,39 +267,39 @@
     var out = [], bad = function (s) { out.push('<span class="sp-bad">' + s + '</span>'); };
     var vids = media.filter(function (a) { return o.kindOf(a) === 'video'; }).length;
     if (fmt === 'story') {
-      out.push('<span>Las stories no muestran el texto de la descripción: tiene que ir en la imagen o el vídeo</span>');
+      out.push('<span>' + T('Las stories no muestran el texto de la descripción: tiene que ir en la imagen o el vídeo') + '</span>');
     } else {
       var lim = NETS[net].limit, n = text.length;
-      out.push('<span class="' + (n > lim ? 'sp-bad' : '') + '">' + fmtN(n) + ' / ' + fmtN(lim) + ' caracteres</span>');
+      out.push('<span class="' + (n > lim ? 'sp-bad' : '') + '">' + T('{n} caracteres', { n: fmtN(n) + ' / ' + fmtN(lim) }) + '</span>');
       var tags = (text.match(/(^|\s)#[\wáéíóúñü]+/gi) || []).length;
-      if (tags) out.push('<span class="' + (net === 'instagram' && tags > 30 ? 'sp-bad' : '') + '">' + tags + ' hashtag' + (tags > 1 ? 's' : '') + '</span>');
+      if (tags) out.push('<span class="' + (net === 'instagram' && tags > 30 ? 'sp-bad' : '') + '">' + T(tags > 1 ? '{n} hashtags' : '{n} hashtag', { n: tags }) + '</span>');
     }
-    if ((net === 'tiktok' || net === 'youtube' || fmt === 'reel') && !vids) bad((net === 'tiktok' ? 'TikTok' : net === 'youtube' ? 'YouTube' : 'Un reel') + ' necesita un vídeo');
-    if (fmt === 'carousel' && media.length < 2) bad('Un carrusel necesita al menos 2 imágenes');
-    if (media.length > 20 && (net === 'instagram' || fmt === 'carousel')) bad('Máximo 20 elementos por carrusel');
-    if (net === 'x' && media.length > 4) bad('X muestra como máximo 4 imágenes');
-    if (!media.length && (net === 'instagram' || fmt === 'story')) bad('Falta imagen o vídeo');
+    if ((net === 'tiktok' || net === 'youtube' || fmt === 'reel') && !vids) bad(T('{x} necesita un vídeo', { x: net === 'tiktok' ? 'TikTok' : net === 'youtube' ? 'YouTube' : T('Un reel') }));
+    if (fmt === 'carousel' && media.length < 2) bad(T('Un carrusel necesita al menos 2 imágenes'));
+    if (media.length > 20 && (net === 'instagram' || fmt === 'carousel')) bad(T('Máximo 20 elementos por carrusel'));
+    if (net === 'x' && media.length > 4) bad(T('X muestra como máximo 4 imágenes'));
+    if (!media.length && (net === 'instagram' || fmt === 'story')) bad(T('Falta imagen o vídeo'));
     return out.join('<span class="sp-sep">·</span>');
   }
 
   function editor(o, net, cp) {
     var name = NETS[net].name;
-    var h = '<div class="sp-copy' + (o.editing ? ' editing' : '') + '"><div class="sp-copy-h"><strong>Copy para ' + name + '</strong>' +
-      '<span class="sp-badge' + (cp.own ? ' own' : '') + '">' + (cp.own ? 'Propio de ' + name : 'Copy general') + '</span>';
+    var h = '<div class="sp-copy' + (o.editing ? ' editing' : '') + '"><div class="sp-copy-h"><strong>' + T('Copy para {name}', { name: name }) + '</strong>' +
+      '<span class="sp-badge' + (cp.own ? ' own' : '') + '">' + (cp.own ? T('Propio de {name}', { name: name }) : T('Copy general')) + '</span>';
     if (!o.editing) {
-      h += '<span class="sp-sp"></span><button class="btn cv-sm" data-act="sp-edit">' + (cp.own ? 'Editar' : 'Personalizar para ' + name) + '</button>';
-      if (cp.own) h += '<button class="btn cv-sm" data-act="sp-reset" title="Quita el copy propio y vuelve a usar el general">Usar el general</button>';
+      h += '<span class="sp-sp"></span><button class="btn cv-sm" data-act="sp-edit">' + (cp.own ? T('Editar') : T('Personalizar para {name}', { name: name })) + '</button>';
+      if (cp.own) h += '<button class="btn cv-sm" data-act="sp-reset" title="' + T('Quita el copy propio y vuelve a usar el general') + '">' + T('Usar el general') + '</button>';
     }
     h += '</div>';
     if (o.editing) {
       h += '<textarea class="sp-copy-ta" rows="7" data-sp-copy data-mention>' + o.esc(cp.text) + '</textarea>' +
         '<div class="sp-copy-f"><span class="cv-muted" data-sp-count></span><span class="sp-sp"></span>' +
-        '<button class="btn cv-sm" data-act="sp-cancel">Cancelar</button>' +
-        '<button class="btn primary cv-sm" data-act="sp-save">Guardar copy de ' + name + '</button></div>';
+        '<button class="btn cv-sm" data-act="sp-cancel">' + T('Cancelar') + '</button>' +
+        '<button class="btn primary cv-sm" data-act="sp-save">' + T('Guardar copy de {name}', { name: name }) + '</button></div>';
     }
     h += '<p class="cv-muted sp-copy-hint">' + (cp.own
-      ? 'Guardado en la descripción de la tarjeta, en la sección «Copy · ' + name + '».'
-      : 'Se usa el copy general de la descripción. Si lo personalizas, se guarda en la descripción en una sección «Copy · ' + name + '» y las demás redes no cambian.') + '</p>';
+      ? T('Guardado en la descripción de la tarjeta, en la sección «Copy · {name}».', { name: name })
+      : T('Se usa el copy general de la descripción. Si lo personalizas, se guarda en la descripción en una sección «Copy · {name}» y las demás redes no cambian.', { name: name })) + '</p>';
     return h + '</div>';
   }
   function current(card, key) {
@@ -325,30 +326,30 @@
     var cp = copyFor(o.card.desc, net), text = plain(o.text != null ? o.text : cp.text);
     var vids = media.filter(function (a) { return o.kindOf(a) === 'video'; }).length;
     var imgs = media.length - vids;
-    if (fmt === 'story') out.push({ lvl: 'warn', text: 'Las stories no llevan el texto: tiene que ir en la imagen o el vídeo' });
+    if (fmt === 'story') out.push({ lvl: 'warn', text: T('Las stories no llevan el texto: tiene que ir en la imagen o el vídeo') });
     else {
       var lim = NETS[net].limit, n = text.length;
-      if (!n) out.push({ lvl: 'bad', text: 'Falta el copy' });
-      else out.push({ lvl: n > lim ? 'bad' : 'ok', text: n > lim ? 'El copy pasa del límite (' + fmtN(n) + ' / ' + fmtN(lim) + ')' : 'Copy dentro del límite (' + fmtN(n) + ' / ' + fmtN(lim) + ')' });
+      if (!n) out.push({ lvl: 'bad', text: T('Falta el copy') });
+      else out.push({ lvl: n > lim ? 'bad' : 'ok', text: T(n > lim ? 'El copy pasa del límite ({n})' : 'Copy dentro del límite ({n})', { n: fmtN(n) + ' / ' + fmtN(lim) }) });
       var tags = (text.match(/(^|\s)#[\wáéíóúñü]+/gi) || []).length;
-      if (net === 'instagram' && tags > 30) out.push({ lvl: 'bad', text: tags + ' hashtags: Instagram admite 30 como máximo' });
-      else if (tags) out.push({ lvl: 'ok', text: tags + ' hashtag' + (tags > 1 ? 's' : '') });
-      if (n > NETS[net].fold && net !== 'x') out.push({ lvl: 'warn', text: 'En el feed se corta a los ' + NETS[net].fold + ' caracteres: lo importante, al principio' });
+      if (net === 'instagram' && tags > 30) out.push({ lvl: 'bad', text: T('{n} hashtags: Instagram admite 30 como máximo', { n: tags }) });
+      else if (tags) out.push({ lvl: 'ok', text: T(tags > 1 ? '{n} hashtags' : '{n} hashtag', { n: tags }) });
+      if (n > NETS[net].fold && net !== 'x') out.push({ lvl: 'warn', text: T('En el feed se corta a los {n} caracteres: lo importante, al principio', { n: NETS[net].fold }) });
     }
     if ((net === 'tiktok' || net === 'youtube' || fmt === 'reel')) {
-      out.push(vids ? { lvl: 'ok', text: 'Vídeo adjunto' + (vids > 1 ? ' (' + vids + ')' : '') }
-        : { lvl: 'bad', text: (net === 'tiktok' ? 'TikTok' : net === 'youtube' ? 'YouTube' : 'Un reel') + ' necesita un vídeo' });
+      out.push(vids ? { lvl: 'ok', text: T('Vídeo adjunto') + (vids > 1 ? ' (' + vids + ')' : '') }
+        : { lvl: 'bad', text: T('{x} necesita un vídeo', { x: net === 'tiktok' ? 'TikTok' : net === 'youtube' ? 'YouTube' : T('Un reel') }) });
     } else if (fmt === 'carousel') {
-      out.push(media.length >= 2 ? { lvl: 'ok', text: media.length + ' imágenes en el carrusel' } : { lvl: 'bad', text: 'Un carrusel necesita al menos 2 imágenes' });
-      if (media.length > 20) out.push({ lvl: 'bad', text: 'Máximo 20 elementos por carrusel' });
+      out.push(media.length >= 2 ? { lvl: 'ok', text: T('{n} imágenes en el carrusel', { n: media.length }) } : { lvl: 'bad', text: T('Un carrusel necesita al menos 2 imágenes') });
+      if (media.length > 20) out.push({ lvl: 'bad', text: T('Máximo 20 elementos por carrusel') });
     } else if (net === 'instagram' || fmt === 'story') {
-      out.push(media.length ? { lvl: 'ok', text: imgs ? 'Imagen adjunta' : 'Vídeo adjunto' } : { lvl: 'bad', text: 'Falta imagen o vídeo' });
+      out.push(media.length ? { lvl: 'ok', text: imgs ? T('Imagen adjunta') : T('Vídeo adjunto') } : { lvl: 'bad', text: T('Falta imagen o vídeo') });
     }
-    if (net === 'x' && media.length > 4) out.push({ lvl: 'warn', text: 'X muestra como máximo 4 imágenes' });
+    if (net === 'x' && media.length > 4) out.push({ lvl: 'warn', text: T('X muestra como máximo 4 imágenes') });
     var c = o.card;
-    if (!c.due) out.push({ lvl: 'warn', text: 'Sin fecha de publicación' });
-    else if (!c.dueComplete && new Date(c.due) < new Date()) out.push({ lvl: 'bad', text: 'La fecha de publicación ya ha pasado' });
-    else out.push({ lvl: 'ok', text: 'Fecha de publicación: ' + o.when });
+    if (!c.due) out.push({ lvl: 'warn', text: T('Sin fecha de publicación') });
+    else if (!c.dueComplete && new Date(c.due) < new Date()) out.push({ lvl: 'bad', text: T('La fecha de publicación ya ha pasado') });
+    else out.push({ lvl: 'ok', text: T('Fecha de publicación: {when}', { when: o.when }) });
     return out;
   }
 

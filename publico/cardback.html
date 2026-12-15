@@ -20,16 +20,20 @@
     <button id="go" type="button">📅 Abrir en el calendario</button>
     <span>Copy, vista previa en redes, archivos y conversación.</span>
   </div>
+  <script src="./js/i18n.js?v=1795500025"></script>
   <script>
     var t = window.TrelloPowerUp.iframe();
+    var T = CalI18n.t;
+    CalI18n.fromT(t);
+    CalI18n.apply(document);
     var test = /\/pruebas\//.test(location.pathname);
-    if (test) document.getElementById('go').textContent = '📅 Abrir en el calendario (pruebas)';
+    if (test) document.getElementById('go').textContent = '📅 ' + T('Abrir en el calendario') + ' ' + T('(pruebas)');
     document.getElementById('go').addEventListener('click', function () {
       var id = t.getContext().card;
       t.modal({
         url: './calendar.html?t=' + Date.now() + '&card=' + encodeURIComponent(id),
         fullscreen: true,
-        title: 'Calendario',
+        title: T('Calendario'),
         accentColor: '#0c66e4'
       });
     });

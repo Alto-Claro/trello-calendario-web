@@ -8,6 +8,7 @@
   var ctx, card, full, root, busy = 0;
   var sp = { tab: 'details', net: null, slide: 0, expanded: false, editing: false }; // pestaña y estado de la vista previa
   var $ = function (sel) { return root.querySelector(sel); };
+  var T = window.CalI18n.t;
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -24,7 +25,7 @@
   function fmtDateTime(iso) {
     var d = new Date(iso);
     return d.toLocaleDateString(ctx.locale, { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' +
-      d.toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit' });
+      d.toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit', hour12: false });
   }
   // Markdown de Trello: títulos, negrita, cursiva, tachado, listas, citas, separadores,
   // bloques de código, enlaces, menciones y caracteres escapados (\* \#…).
@@ -59,7 +60,7 @@
   }
   function attIdFromUrl(u) { var m = String(u).match(/\/attachments\/([0-9a-f]{24})(?:\/previews\/[0-9a-f]{24})?\/download\//i); return m ? m[1] : ''; }
   function cmtImg(u, alt) {
-    return '<img class="cv-cimg" data-cimg="' + esc(u) + '" data-att="' + esc(attIdFromUrl(u)) + '" alt="' + esc(alt || 'imagen') + '" title="' + esc(alt || '') + '">';
+    return '<img class="cv-cimg" data-cimg="' + esc(u) + '" data-att="' + esc(attIdFromUrl(u)) + '" alt="' + esc(alt || T('imagen')) + '" title="' + esc(alt || '') + '">';
   }
   function md(text) {
     var lines = String(text || '').replace(/\r\n?/g, '\n').split('\n'), out = [], para = [], i = 0;
@@ -109,11 +110,11 @@
   function rteHtml(key, text, placeholder, rows) {
     var isCmt = /^(comment|cmt-)/.test(key);
     return '<div class="rte" data-rte="' + key + '"><div class="rte-tb" role="toolbar">' + RTE_TOOLS.filter(function (b) { return b[0] !== 'image' || isCmt; }).map(function (b) {
-      return b[0] === '|' ? '<span class="rte-sep"></span>' : '<button type="button" class="rte-b" data-rte-cmd="' + b[0] + '" title="' + b[2] + '" tabindex="-1">' + b[1] + '</button>';
+      return b[0] === '|' ? '<span class="rte-sep"></span>' : '<button type="button" class="rte-b" data-rte-cmd="' + b[0] + '" title="' + T(b[2]) + '" tabindex="-1">' + b[1] + '</button>';
     }).join('') + '<div class="rte-menu" hidden>' +
-      '<button type="button" data-rte-cmd="p">Texto normal</button><button type="button" data-rte-cmd="h1" class="h1">Título grande</button>' +
-      '<button type="button" data-rte-cmd="h2" class="h2">Título mediano</button><button type="button" data-rte-cmd="h3" class="h3">Título pequeño</button>' +
-      '<button type="button" data-rte-cmd="pre">Bloque de código</button></div></div>' +
+      '<button type="button" data-rte-cmd="p">' + T('Texto normal') + '</button><button type="button" data-rte-cmd="h1" class="h1">' + T('Título grande') + '</button>' +
+      '<button type="button" data-rte-cmd="h2" class="h2">' + T('Título mediano') + '</button><button type="button" data-rte-cmd="h3" class="h3">' + T('Título pequeño') + '</button>' +
+      '<button type="button" data-rte-cmd="pre">' + T('Bloque de código') + '</button></div></div>' +
       '<div class="rte-ed cv-md" contenteditable="true" data-mention data-keep="' + key + '" data-ph="' + esc(placeholder || '') + '"' +
       (rows ? ' style="min-height:' + (rows * 20) + 'px"' : '') + '>' + md(text) + '</div></div>';
   }
@@ -199,11 +200,11 @@
       var s = window.getSelection();
       var c = rteInBlock(ed, 'code');
       if (c) { c.replaceWith(document.createTextNode(c.textContent)); return; }
-      var txt = s.toString() || 'código';
+      var txt = s.toString() || T('código');
       ex('insertHTML', '<code>' + esc(txt) + '</code>​');
     } else if (cmd === 'link') {
       var sel = window.getSelection(), r = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
-      var url = prompt('Dirección del enlace (https://…)', 'https://');
+      var url = prompt(T('Dirección del enlace (https://…)'), 'https://');
       if (!url || url === 'https://') return;
       if (!/^[a-z]+:/i.test(url)) url = 'https://' + url;
       ed.focus();
@@ -241,7 +242,7 @@
   // ───────────────────────── Guardar cambios ─────────────────────────
   function needWrite() {
     if (ctx.canWrite()) return true;
-    ctx.askAuth('Para editar tarjetas desde el calendario, autoriza una vez el calendario.');
+    ctx.askAuth(T('Para editar tarjetas desde el calendario, autoriza una vez el calendario.'));
     return false;
   }
   function setBusy(on) { busy += on ? 1 : -1; root.classList.toggle('cv-busy', busy > 0); }
@@ -258,7 +259,7 @@
       Object.keys(card).forEach(function (k) { delete card[k]; });
       Object.keys(backup).forEach(function (k) { card[k] = backup[k]; });
       paint(); ctx.onChange(card);
-      ctx.toast('No se pudo guardar: ' + (err && err.message ? err.message : err), true);
+      ctx.toast(T('No se pudo guardar: {e}', { e: err && err.message ? err.message : err }), true);
       return false;
     }).then(function (r) { setBusy(false); return r; });
   }
@@ -272,13 +273,13 @@
     var a = new Date(); a.setHours(0, 0, 0, 0);
     var b = new Date(d); b.setHours(0, 0, 0, 0);
     var n = Math.round((b - a) / 864e5);
-    return n === 0 ? 'hoy' : n === 1 ? 'mañana' : n === -1 ? 'ayer' : n > 0 ? 'en ' + n + ' días' : 'hace ' + (-n) + ' días';
+    return n === 0 ? T('hoy') : n === 1 ? T('mañana') : n === -1 ? T('ayer') : n > 0 ? T('en {n} días', { n: n }) : T('hace {n} días', { n: -n });
   }
   function fmtLong(iso, withTime) {
     var d = new Date(iso), s = d.toLocaleDateString(ctx.locale, { weekday: 'short', day: 'numeric', month: 'short' });
     s = s.replace(',', '');
     s = s.charAt(0).toUpperCase() + s.slice(1);
-    return withTime ? s + ' · ' + d.toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit' }) : s;
+    return withTime ? s + ' · ' + d.toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit', hour12: false }) : s;
   }
   // Líneas «Estado:» y «Publicación:» de la descripción que no cuadran con la tarjeta.
   var RE_EST = /(Estado[\s*_]*:[\s*_]*)(.*)$/i, RE_PUB = /(Publicaci[oó]n[\s*_]*:[\s*_]*)(.*)$/i;
@@ -313,28 +314,28 @@
   }
   function countEmoji(t) { return (String(t).match(/\p{Extended_Pictographic}/gu) || []).length; }
   function countTags(t) { return (String(t).match(/(^|\s)#[\wáéíóúñü]+/gi) || []).length; }
-  function fmtN(n) { return n.toLocaleString('es-ES'); }
+  function fmtN(n) { return n.toLocaleString(window.CalI18n.locale); }
   function actionsOf() { return (full && full.actions) || []; }
   function isComment(a) { return !a.type || a.type === 'commentCard'; }
   function actText(a) {
-    var d = a.data || {}, who = '<b>' + esc((a.memberCreator || {}).fullName || 'Alguien') + '</b>';
+    var d = a.data || {}, who = '<b>' + esc((a.memberCreator || {}).fullName || T('Alguien')) + '</b>';
     switch (a.type) {
       case 'updateCard':
-        if (d.listAfter) return who + ' movió la tarjeta a <b>' + esc(d.listAfter.name) + '</b>' + (d.listBefore ? ' <span class="cv-muted">(desde ' + esc(d.listBefore.name) + ')</span>' : '');
-        if (d.card && 'dueComplete' in d.card) return who + (d.card.dueComplete ? ' marcó la tarjeta como completada' : ' marcó la tarjeta como pendiente');
-        if (d.card && 'due' in d.card) return who + (d.card.due ? ' cambió la fecha a <b>' + esc(fmtLong(d.card.due, true)) + '</b>' : ' quitó la fecha');
-        return who + ' editó la tarjeta';
-      case 'addAttachmentToCard': return who + ' adjuntó <b>' + esc((d.attachment || {}).name || 'un archivo') + '</b>';
-      case 'createCard': return who + ' creó la tarjeta';
-      case 'updateCheckItemStateOnCard': return who + (d.checkItem && d.checkItem.state === 'complete' ? ' completó ' : ' desmarcó ') + '<b>' + esc((d.checkItem || {}).name || '') + '</b>';
+        if (d.listAfter) return T('{who} movió la tarjeta a <b>{list}</b>', { who: who, list: esc(d.listAfter.name) }) + (d.listBefore ? ' <span class="cv-muted">' + T('(desde {list})', { list: esc(d.listBefore.name) }) + '</span>' : '');
+        if (d.card && 'dueComplete' in d.card) return T(d.card.dueComplete ? '{who} marcó la tarjeta como completada' : '{who} marcó la tarjeta como pendiente', { who: who });
+        if (d.card && 'due' in d.card) return d.card.due ? T('{who} cambió la fecha a <b>{date}</b>', { who: who, date: esc(fmtLong(d.card.due, true)) }) : T('{who} quitó la fecha', { who: who });
+        return T('{who} editó la tarjeta', { who: who });
+      case 'addAttachmentToCard': return T('{who} adjuntó <b>{name}</b>', { who: who, name: esc((d.attachment || {}).name || T('un archivo')) });
+      case 'createCard': return T('{who} creó la tarjeta', { who: who });
+      case 'updateCheckItemStateOnCard': return T(d.checkItem && d.checkItem.state === 'complete' ? '{who} completó <b>{name}</b>' : '{who} desmarcó <b>{name}</b>', { who: who, name: esc((d.checkItem || {}).name || '') });
       default: return null;
     }
   }
   function fmtAgo(iso) {
     var d = new Date(iso), mins = Math.round((Date.now() - d) / 6e4);
-    if (mins < 1) return 'ahora';
-    if (mins < 60) return 'hace ' + mins + ' min';
-    if (sameDay(d, new Date())) return 'hoy ' + d.toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit' });
+    if (mins < 1) return T('ahora');
+    if (mins < 60) return T('hace {n} min', { n: mins });
+    if (sameDay(d, new Date())) return T('hoy {time}', { time: d.toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit', hour12: false }) });
     return fmtDateTime(iso);
   }
 
@@ -364,48 +365,48 @@
     h += '<div class="cv-top">' + (w ? '<textarea class="cv-title" rows="1" data-f="name">' + esc(card.name) + '</textarea>'
            : '<h2 class="cv-title ro">' + esc(card.name) + '</h2>');
     if (sib && sib.ids.length > 1) {
-      h += '<span class="cv-navc"><button data-act="nav" data-d="-1" title="Anterior (K)"' + (sib.i === 0 ? ' disabled' : '') + '>‹</button>' +
-        '<span>' + (sib.i + 1) + ' de ' + sib.ids.length + ' · ' + esc(sib.label) + '</span>' +
-        '<button data-act="nav" data-d="1" title="Siguiente (J)"' + (sib.i === sib.ids.length - 1 ? ' disabled' : '') + '>›</button></span>';
+      h += '<span class="cv-navc"><button data-act="nav" data-d="-1" title="' + T('Anterior (K)') + '"' + (sib.i === 0 ? ' disabled' : '') + '>‹</button>' +
+        '<span>' + T('{i} de {n}', { i: sib.i + 1, n: sib.ids.length }) + ' · ' + esc(sib.label) + '</span>' +
+        '<button data-act="nav" data-d="1" title="' + T('Siguiente (J)') + '"' + (sib.i === sib.ids.length - 1 ? ' disabled' : '') + '>›</button></span>';
     }
-    if (!w) h += '<button class="btn primary cv-sm" data-act="auth">Autorizar edición</button>';
-    else if (card.due) h += '<button class="btn cv-sm ' + (card.dueComplete ? '' : 'primary') + '" data-act="toggle-done">' + (card.dueComplete ? '↺ Pendiente' : '✓ Completar') + '</button>';
-    h += '<button class="btn cv-sm" data-act="trello" title="Abrir en Trello">Trello ↗</button>' +
-      '<button class="btn cv-sm icon" data-act="copy" title="Copiar enlace">🔗</button>' +
-      (w ? '<button class="btn cv-sm icon" data-act="archive" title="Archivar tarjeta" aria-label="Archivar tarjeta">' +
+    if (!w) h += '<button class="btn primary cv-sm" data-act="auth">' + T('Autorizar edición') + '</button>';
+    else if (card.due) h += '<button class="btn cv-sm ' + (card.dueComplete ? '' : 'primary') + '" data-act="toggle-done">' + (card.dueComplete ? T('↺ Pendiente') : T('✓ Completar')) + '</button>';
+    h += '<button class="btn cv-sm" data-act="trello" title="' + T('Abrir en Trello') + '">Trello ↗</button>' +
+      '<button class="btn cv-sm icon" data-act="copy" title="' + T('Copiar enlace') + '">🔗</button>' +
+      (w ? '<button class="btn cv-sm icon" data-act="archive" title="' + T('Archivar tarjeta') + '" aria-label="' + T('Archivar tarjeta') + '">' +
         '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg></button>' : '') +
-      '<button class="cv-x" data-act="close" aria-label="Cerrar" title="Cerrar (Esc)">✕</button></div>';
+      '<button class="cv-x" data-act="close" aria-label="' + T('Cerrar') + '" title="' + T('Cerrar (Esc)') + '">✕</button></div>';
 
     // Propiedades
     var lc = ctx.listColor ? ctx.listColor(card.idList) : 'var(--accent)';
     h += '<div class="cv-props">';
-    h += '<span class="cv-pp"><span class="cv-k">Estado</span><span class="cv-v">' + (w
+    h += '<span class="cv-pp"><span class="cv-k">' + T('Estado') + '</span><span class="cv-v">' + (w
       ? '<label class="cv-status" style="--lc:' + lc + '"><i></i><select data-f="idList">' + lists.map(function (l) {
           return '<option value="' + esc(l.id) + '"' + (l.id === card.idList ? ' selected' : '') + '>' + esc(l.name) + '</option>';
         }).join('') + '</select>▾</label>'
       : '<span class="cv-status" style="--lc:' + lc + '"><i></i>' + esc(listName(card.idList)) + '</span>') + '</span></span>';
-    var dateLbl = nets.length ? 'Publicación' : 'Vencimiento';
+    var dateLbl = nets.length ? T('Publicación') : T('Vencimiento');
     var rel = '';
     if (card.due) {
-      if (card.dueComplete) rel = '<span class="cv-rel ok">✓ Completada</span>';
-      else if (new Date(card.due) < new Date()) rel = '<span class="cv-rel late">Vencida · ' + relDay(card.due) + '</span>';
+      if (card.dueComplete) rel = '<span class="cv-rel ok">' + T('✓ Completada') + '</span>';
+      else if (new Date(card.due) < new Date()) rel = '<span class="cv-rel late">' + T('Vencida') + ' · ' + relDay(card.due) + '</span>';
       else rel = '<span class="cv-rel' + ((new Date(card.due) - new Date()) < 3 * 864e5 ? ' soon' : '') + '">' + relDay(card.due) + '</span>';
     }
     h += '<span class="cv-pp"><span class="cv-k">' + dateLbl + '</span><span class="cv-v cv-datev">' +
-      (w ? '<button class="cv-chipbtn" data-act="date-pop">' + (card.due ? esc(fmtLong(card.due, true)) : 'Añadir fecha') + ' ▾</button>'
-         : '<span class="cv-chipbtn ro">' + (card.due ? esc(fmtLong(card.due, true)) : 'Sin fecha') + '</span>') + rel +
-      (card.start ? '<span class="cv-muted">Inicio: ' + esc(fmtLong(card.start, false)) + '</span>' : (w ? '<button class="cv-ghost" data-act="date-pop">+ inicio</button>' : '')) +
+      (w ? '<button class="cv-chipbtn" data-act="date-pop">' + (card.due ? esc(fmtLong(card.due, true)) : T('Añadir fecha')) + ' ▾</button>'
+         : '<span class="cv-chipbtn ro">' + (card.due ? esc(fmtLong(card.due, true)) : T('Sin fecha')) + '</span>') + rel +
+      (card.start ? '<span class="cv-muted">' + T('Inicio:') + ' ' + esc(fmtLong(card.start, false)) + '</span>' : (w ? '<button class="cv-ghost" data-act="date-pop">' + T('+ inicio') + '</button>' : '')) +
       (w ? '<div class="cv-pop cv-datepop" data-pop="date" hidden>' +
         '<label>' + dateLbl + '<span><input type="date" data-d="due-d" value="' + toDateInput(card.due) + '"><input type="time" data-d="due-t" value="' + (card.due ? toLocalInput(card.due).slice(11) : pad(ctx.defaultHour) + ':00') + '"></span></label>' +
-        '<label>Inicio<span><input type="date" data-d="start-d" value="' + toDateInput(card.start) + '"></span></label>' +
-        '<label class="cv-chk"><input type="checkbox" data-d="done"' + (card.dueComplete ? ' checked' : '') + '> Completada</label>' +
-        '<div class="cv-pop-f"><button class="btn cv-sm" data-act="date-clear">Quitar fechas</button><span class="cv-sp"></span>' +
-        '<button class="btn cv-sm" data-act="pop-close">Cancelar</button><button class="btn primary cv-sm" data-act="date-save">Guardar</button></div></div>' : '') +
+        '<label>' + T('Inicio') + '<span><input type="date" data-d="start-d" value="' + toDateInput(card.start) + '"></span></label>' +
+        '<label class="cv-chk"><input type="checkbox" data-d="done"' + (card.dueComplete ? ' checked' : '') + '> ' + T('Completada') + '</label>' +
+        '<div class="cv-pop-f"><button class="btn cv-sm" data-act="date-clear">' + T('Quitar fechas') + '</button><span class="cv-sp"></span>' +
+        '<button class="btn cv-sm" data-act="pop-close">' + T('Cancelar') + '</button><button class="btn primary cv-sm" data-act="date-save">' + T('Guardar') + '</button></div></div>' : '') +
       '</span></span>';
     var mem = card.members || [];
-    h += '<span class="cv-pp"><span class="cv-k">Responsable</span><span class="cv-v cv-rel-pos">' +
+    h += '<span class="cv-pp"><span class="cv-k">' + T('Responsable') + '</span><span class="cv-v cv-rel-pos">' +
       mem.map(function (m) { return '<span class="cv-person">' + avatar(m, 24) + (mem.length <= 2 ? esc((m.fullName || m.username || '').split(' ')[0]) : '') + '</span>'; }).join('') +
-      (w ? '<button class="cv-add" data-act="pick-members" title="Responsables">+</button>' : (mem.length ? '' : '<span class="cv-muted">—</span>'));
+      (w ? '<button class="cv-add" data-act="pick-members" title="' + T('Responsables') + '">+</button>' : (mem.length ? '' : '<span class="cv-muted">—</span>'));
     if (w) {
       var memberIds = mem.map(function (m) { return m.id; });
       h += '<div class="cv-picker cv-pop" data-picker="members" hidden>' + (board.members || []).map(function (m) {
@@ -414,8 +415,8 @@
       }).join('') + '</div>';
     }
     h += '</span></span>';
-    h += '<span class="cv-pp"><span class="cv-k">Etiquetas</span><span class="cv-v cv-rel-pos">' + lab.map(labelChip).join('') +
-      (w ? '<button class="cv-add sq" data-act="pick-labels" title="Etiquetas">+</button>' : (lab.length ? '' : '<span class="cv-muted">—</span>'));
+    h += '<span class="cv-pp"><span class="cv-k">' + T('Etiquetas') + '</span><span class="cv-v cv-rel-pos">' + lab.map(labelChip).join('') +
+      (w ? '<button class="cv-add sq" data-act="pick-labels" title="' + T('Etiquetas') + '">+</button>' : (lab.length ? '' : '<span class="cv-muted">—</span>'));
     if (w) {
       var labelIds = lab.map(function (l) { return l.id; });
       h += '<div class="cv-picker cv-pop" data-picker="labels" hidden>' + (board.labels || []).map(function (l) {
@@ -425,7 +426,7 @@
     }
     h += '</span></span>';
     if (nets.length) {
-      h += '<span class="cv-pp"><span class="cv-k">Redes</span><span class="cv-v">' + nets.map(function (d) {
+      h += '<span class="cv-pp"><span class="cv-k">' + T('Redes') + '</span><span class="cv-v">' + nets.map(function (d) {
         return '<span class="cv-net"><span class="cv-ni n-' + d.net + '"></span>' + esc(d.label) + '</span>';
       }).join('') + '</span></span>';
     }
@@ -435,30 +436,31 @@
     if (tot) {
       var pend = [];
       checklists.forEach(function (cl) { (cl.checkItems || []).forEach(function (it) { if (it.state !== 'complete') pend.push(it.name); }); });
-      h += '<span class="cv-pp" title="' + esc(pend.length ? 'Pendiente: ' + pend.join(', ') : 'Todo hecho') + '"><span class="cv-k">Checklist</span><span class="cv-v"><span class="cv-prog2"><i style="width:' + Math.round(dn * 100 / tot) + '%"></i></span><b>' + dn + '/' + tot + '</b></span></span>';
+      h += '<span class="cv-pp" title="' + esc(pend.length ? T('Pendiente:') + ' ' + pend.join(', ') : T('Todo hecho')) + '"><span class="cv-k">Checklist</span><span class="cv-v"><span class="cv-prog2"><i style="width:' + Math.round(dn * 100 / tot) + '%"></i></span><b>' + dn + '/' + tot + '</b></span></span>';
     }
     h += '</div>';
 
     // Aviso: la descripción contradice a la tarjeta
     var issues = ignoreWarn[card.id] ? [] : descIssues(card);
     if (issues.length) {
-      h += '<div class="cv-warn">⚠️ <span>La descripción dice ' + issues.map(function (x) {
+      // «Estado» y «Publicación» se citan tal cual: son las líneas que hay escritas en la descripción.
+      h += '<div class="cv-warn">⚠️ <span>' + T('La descripción dice {a}, pero la tarjeta {b}.', { a: issues.map(function (x) {
         return '<b>«' + (x.kind === 'estado' ? 'Estado' : 'Publicación') + ': ' + esc(x.from) + '»</b>';
-      }).join(' y ') + ', pero la tarjeta ' + issues.map(function (x) {
-        return x.kind === 'estado' ? 'está en <b>' + esc(x.to) + '</b>' : 'se publica el <b>' + esc(x.to) + '</b>';
-      }).join(' y ') + '.</span><span class="cv-sp"></span>' +
-        (w ? '<button class="btn cv-sm" data-act="fix-desc">Actualizar descripción</button>' : '') +
-        '<button class="btn cv-sm ghost" data-act="ignore-warn">Ignorar</button></div>';
+      }).join(T(' y ')), b: issues.map(function (x) {
+        return x.kind === 'estado' ? T('está en <b>{x}</b>', { x: esc(x.to) }) : T('se publica el <b>{x}</b>', { x: esc(x.to) });
+      }).join(T(' y ')) }) + '</span><span class="cv-sp"></span>' +
+        (w ? '<button class="btn cv-sm" data-act="fix-desc">' + T('Actualizar descripción') + '</button>' : '') +
+        '<button class="btn cv-sm ghost" data-act="ignore-warn">' + T('Ignorar') + '</button></div>';
     }
 
     // Pestañas
     var acts = actionsOf(), nComments = acts.filter(isComment).length;
     var nAct = acts.filter(function (a) { return isComment(a) || actText(a); }).length;
     h += '<div class="cv-tabs" role="tablist">' +
-      '<button role="tab" class="cv-tab' + (sp.tab === 'details' ? ' on' : '') + '" data-act="cv-tab" data-tab="details">Contenido</button>' +
-      (nets.length ? '<button role="tab" class="cv-tab' + (sp.tab === 'preview' ? ' on' : '') + '" data-act="cv-tab" data-tab="preview">Vista previa en redes <span class="cv-tab-n">' + nets.length + '</span></button>' : '') +
-      '<button role="tab" class="cv-tab' + (sp.tab === 'activity' ? ' on' : '') + '" data-act="cv-tab" data-tab="activity">Actividad' + (full ? ' <span class="cv-tab-n">' + nAct + '</span>' : '') + '</button>' +
-      '<span class="cv-kb">' + (sib && sib.ids.length > 1 ? '<kbd>J</kbd><kbd>K</kbd> tarjeta · ' : '') + '<kbd>Esc</kbd> cerrar</span></div>';
+      '<button role="tab" class="cv-tab' + (sp.tab === 'details' ? ' on' : '') + '" data-act="cv-tab" data-tab="details">' + T('Contenido') + '</button>' +
+      (nets.length ? '<button role="tab" class="cv-tab' + (sp.tab === 'preview' ? ' on' : '') + '" data-act="cv-tab" data-tab="preview">' + T('Vista previa en redes') + ' <span class="cv-tab-n">' + nets.length + '</span></button>' : '') +
+      '<button role="tab" class="cv-tab' + (sp.tab === 'activity' ? ' on' : '') + '" data-act="cv-tab" data-tab="activity">' + T('Actividad') + (full ? ' <span class="cv-tab-n">' + nAct + '</span>' : '') + '</button>' +
+      '<span class="cv-kb">' + (sib && sib.ids.length > 1 ? '<kbd>J</kbd><kbd>K</kbd> ' + T('tarjeta') + ' · ' : '') + '<kbd>Esc</kbd> ' + T('cerrar') + '</span></div>';
 
     h += '<div class="cv-body' + (sp.tab === 'preview' ? ' is-preview' : '') + '"><div class="cv-main">';
     if (sp.tab === 'preview') h += previewMain(nets, attachments);
@@ -500,15 +502,15 @@
       var usesGen = nets.filter(function (d) { return ownNets.indexOf(d.net) === -1; }).map(function (d) { return CalSocial.NETS[d.net].name; })
         .filter(function (v, i, a) { return a.indexOf(v) === i; });
       var missing = nets.map(function (d) { return d.net; }).filter(function (n, i, a) { return a.indexOf(n) === i && ownNets.indexOf(n) === -1; });
-      h += '<section class="cv-sec"><div class="cv-sec-h"><h3>Copy</h3><span class="cv-muted">Lo que se publica. Un bloque por red solo si cambia.</span><span class="cv-sp"></span>';
+      h += '<section class="cv-sec"><div class="cv-sec-h"><h3>' + T('Copy') + '</h3><span class="cv-muted">' + T('Lo que se publica. Un bloque por red solo si cambia.') + '</span><span class="cv-sp"></span>';
       if (w && missing.length && gen) {
-        h += '<label class="btn cv-sm cv-selbtn">+ Copy para otra red<select data-act-sel="add-copy"><option value="">—</option>' + missing.map(function (n) {
+        h += '<label class="btn cv-sm cv-selbtn">' + T('+ Copy para otra red') + '<select data-act-sel="add-copy"><option value="">—</option>' + missing.map(function (n) {
           return '<option value="' + n + '">' + CalSocial.NETS[n].name + '</option>';
         }).join('') + '</select></label>';
       }
       h += '</div>';
       if (gen || sp.editCopy === 'gen') h += copyBlock(null, gen ? gen.text : '', usesGen, w, nets);
-      else if (w) h += '<div class="cv-empty-copy">Esta tarjeta no tiene una sección de copy: la vista previa usa toda la descripción. <button class="btn cv-sm" data-act="copy-edit" data-net="gen">+ Crear copy</button></div>';
+      else if (w) h += '<div class="cv-empty-copy">' + T('Esta tarjeta no tiene una sección de copy: la vista previa usa toda la descripción.') + ' <button class="btn cv-sm" data-act="copy-edit" data-net="gen">' + T('+ Crear copy') + '</button></div>';
       own.forEach(function (x) { h += copyBlock(x.net, x.text, [CalSocial.NETS[x.net].name], w, nets); });
       if (sp.editCopy && sp.editCopy !== 'gen' && ownNets.indexOf(sp.editCopy) === -1) {
         h += copyBlock(sp.editCopy, gen ? gen.text : '', [CalSocial.NETS[sp.editCopy].name], w, nets, true);
@@ -521,30 +523,30 @@
       var done = items.filter(function (i) { return i.state === 'complete'; }).length;
       var pct = items.length ? Math.round(done * 100 / items.length) : 0;
       var members = (ctx.board() || {}).members || [];
-      h += '<section class="cv-sec"><div class="cv-sec-h"><h3>' + esc(cl.name) + '</h3><span class="cv-muted">' + done + ' de ' + items.length + '</span>' +
+      h += '<section class="cv-sec"><div class="cv-sec-h"><h3>' + esc(cl.name) + '</h3><span class="cv-muted">' + T('{i} de {n}', { i: done, n: items.length }) + '</span>' +
         '<span class="cv-prog2 wide"><i class="' + (pct === 100 ? 'full' : '') + '" style="width:' + pct + '%"></i></span></div>' +
         items.map(function (it) {
           var m = it.idMember && members.filter(function (x) { return x.id === it.idMember; })[0];
           var due = it.due ? new Date(it.due) : null, late = due && it.state !== 'complete' && due < new Date();
           return '<label class="cv-ck' + (it.state === 'complete' ? ' done' : '') + '"><input type="checkbox" data-check="' + esc(it.id) +
             '" data-cl="' + esc(cl.id) + '"' + (it.state === 'complete' ? ' checked' : '') + (w ? '' : ' disabled') + '><span class="cv-ck-l">' + mdInline(it.name) + '</span>' +
-            '<span class="cv-ck-m">' + (m ? avatar(m, 18) : '') + (due ? '<span class="' + (late ? 'late' : '') + '">' + esc(relDay(it.due) === 'mañana' ? 'vence mañana' : fmtLong(it.due, false)) + '</span>' : '') + '</span></label>';
+            '<span class="cv-ck-m">' + (m ? avatar(m, 18) : '') + (due ? '<span class="' + (late ? 'late' : '') + '">' + esc(relDay(it.due) === T('mañana') ? T('vence mañana') : fmtLong(it.due, false)) + '</span>' : '') + '</span></label>';
         }).join('') +
-        (w ? '<form class="cv-additem" data-cl="' + esc(cl.id) + '"><input type="text" placeholder="+ Añadir un elemento" data-keep="add-' + esc(cl.id) + '"></form>' : '') +
+        (w ? '<form class="cv-additem" data-cl="' + esc(cl.id) + '"><input type="text" placeholder="' + T('+ Añadir un elemento') + '" data-keep="add-' + esc(cl.id) + '"></form>' : '') +
         '</section>';
     });
     if (!full && card.badges && card.badges.checkItems && !checklists.some(function (c) { return (c.checkItems || []).length; })) {
-      h += '<section class="cv-sec"><div class="cv-muted">Checklist: ' + card.badges.checkItemsChecked + '/' + card.badges.checkItems +
-        (ctx.canWrite() ? '' : ' · autoriza el calendario para ver los elementos') + '</div></section>';
+      h += '<section class="cv-sec"><div class="cv-muted">' + T('Checklist') + ': ' + card.badges.checkItemsChecked + '/' + card.badges.checkItems +
+        (ctx.canWrite() ? '' : ' · ' + T('autoriza el calendario para ver los elementos')) + '</div></section>';
     }
     // Notas (la descripción sin las secciones de copy)
     var rest = copySecs.length ? CalSocial.removeSections(sec, copySecs).trim() : desc;
-    h += '<section class="cv-sec"><div class="cv-sec-h"><h3>' + (copySecs.length ? 'Notas y briefing' : 'Descripción') + '</h3><span class="cv-sp"></span>' +
-      (w && !sp.editDesc ? '<button class="btn cv-sm" data-act="edit-desc">' + (copySecs.length ? 'Editar descripción completa' : 'Editar') + '</button>' : '') + '</div>' +
-      '<div class="cv-desc cv-md cv-notes" data-desc' + (sp.editDesc ? ' hidden' : '') + '>' + (rest ? md(rest) : '<span class="cv-muted">' + (w ? 'Añade notas, briefing o instrucciones…' : 'Sin descripción') + '</span>') + '</div>' +
-      (w ? '<div class="cv-desc-edit"' + (sp.editDesc ? '' : ' hidden') + '>' + (sp.editDesc ? rteHtml('desc', desc, 'Añade notas, briefing o instrucciones…', 8) : '') +
-        '<div class="cv-actions"><button class="btn primary cv-sm" data-act="save-desc">Guardar</button>' +
-        '<button class="btn cv-sm" data-act="cancel-desc">Cancelar</button><span class="cv-muted">' + (copySecs.length ? 'El copy está en las secciones «Contenido / Copy» y «Copy · Red».' : '<kbd>⌘</kbd> <kbd>Enter</kbd> guardar') + '</span></div></div>' : '') +
+    h += '<section class="cv-sec"><div class="cv-sec-h"><h3>' + (copySecs.length ? T('Notas y briefing') : T('Descripción')) + '</h3><span class="cv-sp"></span>' +
+      (w && !sp.editDesc ? '<button class="btn cv-sm" data-act="edit-desc">' + (copySecs.length ? T('Editar descripción completa') : T('Editar')) + '</button>' : '') + '</div>' +
+      '<div class="cv-desc cv-md cv-notes" data-desc' + (sp.editDesc ? ' hidden' : '') + '>' + (rest ? md(rest) : '<span class="cv-muted">' + (w ? T('Añade notas, briefing o instrucciones…') : T('Sin descripción')) + '</span>') + '</div>' +
+      (w ? '<div class="cv-desc-edit"' + (sp.editDesc ? '' : ' hidden') + '>' + (sp.editDesc ? rteHtml('desc', desc, T('Añade notas, briefing o instrucciones…'), 8) : '') +
+        '<div class="cv-actions"><button class="btn primary cv-sm" data-act="save-desc">' + T('Guardar') + '</button>' +
+        '<button class="btn cv-sm" data-act="cancel-desc">' + T('Cancelar') + '</button><span class="cv-muted">' + (copySecs.length ? T('El copy está en las secciones «Contenido / Copy» y «Copy · Red».') : '<kbd>⌘</kbd> <kbd>Enter</kbd> ' + T('guardar')) + '</span></div></div>' : '') +
       '</section>';
     return h;
   }
@@ -555,36 +557,36 @@
     if (!isFinite(limit)) limit = 2200;
     var t = CalSocial.plain(text);
     var h = '<div class="cv-copy' + (editing ? ' editing' : '') + '" data-copy="' + key + '"><div class="cv-copy-h">' +
-      (net ? '<span class="cv-ni n-' + net + '"></span>' + esc(CalSocial.NETS[net].name) + ' <span class="cv-tagp">Personalizado</span>'
-           : 'General' + (users.length ? ' <span class="cv-muted">· ' + esc(users.join(' y ')) + '</span>' : '')) + '</div>';
+      (net ? '<span class="cv-ni n-' + net + '"></span>' + esc(CalSocial.NETS[net].name) + ' <span class="cv-tagp">' + T('Personalizado') + '</span>'
+           : T('General') + (users.length ? ' <span class="cv-muted">· ' + esc(users.join(T(' y '))) + '</span>' : '')) + '</div>';
     if (editing) {
       h += '<textarea class="cv-copy-ta" rows="4" data-keep="copy-' + key + '" data-copy-ta data-limit="' + limit + '">' + esc(text) + '</textarea>';
     } else {
-      h += '<div class="cv-copy-tx">' + (t ? richText(t) : '<span class="cv-muted">Vacío</span>') + '</div>';
+      h += '<div class="cv-copy-tx">' + (t ? richText(t) : '<span class="cv-muted">' + T('Vacío') + '</span>') + '</div>';
     }
-    h += '<div class="cv-copy-f"><span data-copy-count>' + fmtN(t.length) + ' / ' + fmtN(limit) + '</span><span>' + countTags(t) + ' hashtags</span>' +
-      (countEmoji(t) ? '<span>' + countEmoji(t) + ' emoji</span>' : '') + '<span class="cv-sp"></span>';
+    h += '<div class="cv-copy-f"><span data-copy-count>' + fmtN(t.length) + ' / ' + fmtN(limit) + '</span><span>' + T('{n} hashtags', { n: countTags(t) }) + '</span>' +
+      (countEmoji(t) ? '<span>' + T('{n} emoji', { n: countEmoji(t) }) + '</span>' : '') + '<span class="cv-sp"></span>';
     if (editing) {
-      h += '<span class="cv-muted"><kbd>⌘</kbd> <kbd>Enter</kbd> guardar</span><button class="btn cv-sm" data-act="copy-cancel">Cancelar</button>' +
-        '<button class="btn primary cv-sm" data-act="copy-save" data-net="' + key + '">Guardar</button>';
+      h += '<span class="cv-muted"><kbd>⌘</kbd> <kbd>Enter</kbd> ' + T('guardar') + '</span><button class="btn cv-sm" data-act="copy-cancel">' + T('Cancelar') + '</button>' +
+        '<button class="btn primary cv-sm" data-act="copy-save" data-net="' + key + '">' + T('Guardar') + '</button>';
     } else {
-      if (w) h += (net ? '<button class="cv-lnk muted" data-act="copy-reset" data-net="' + net + '">Usar el general</button>' : '') +
-        '<button class="cv-lnk" data-act="copy-edit" data-net="' + key + '">Editar</button>';
-      h += '<button class="cv-lnk" data-act="copy-clip" data-net="' + key + '">Copiar</button>';
+      if (w) h += (net ? '<button class="cv-lnk muted" data-act="copy-reset" data-net="' + net + '">' + T('Usar el general') + '</button>' : '') +
+        '<button class="cv-lnk" data-act="copy-edit" data-net="' + key + '">' + T('Editar') + '</button>';
+      h += '<button class="cv-lnk" data-act="copy-clip" data-net="' + key + '">' + T('Copiar') + '</button>';
     }
     return h + '</div></div>';
   }
 
   // ───── Pestaña Actividad ─────
   function activityMain(acts) {
-    if (!full) return '<div class="cv-muted">' + (ctx.canWrite() ? 'Cargando…' : 'Autoriza el calendario para ver la actividad.') + '</div>';
+    if (!full) return '<div class="cv-muted">' + (ctx.canWrite() ? T('Cargando…') : T('Autoriza el calendario para ver la actividad.')) + '</div>';
     var list = acts.filter(function (a) { return isComment(a) || actText(a); });
-    if (!list.length) return '<div class="cv-muted">Sin actividad todavía.</div>';
+    if (!list.length) return '<div class="cv-muted">' + T('Sin actividad todavía.') + '</div>';
     return '<div class="cv-log">' + list.map(function (a) {
       var m = a.memberCreator || {};
       if (isComment(a)) {
-        return '<div class="cv-log-i" data-cmt="' + esc(a.id) + '">' + avatar(m, 26) + '<div><div class="cv-cmt-h"><strong>' + esc(m.fullName || '') + '</strong> comentó' +
-          '<span class="cv-muted">' + esc(fmtAgo(a.date)) + (a.data && a.data.edited ? ' · editado' : '') + '</span>' + cmtTools(a) + '</div>' + cmtBody(a, 'cv-cmt-b') + '</div></div>';
+        return '<div class="cv-log-i" data-cmt="' + esc(a.id) + '">' + avatar(m, 26) + '<div><div class="cv-cmt-h"><strong>' + esc(m.fullName || '') + '</strong> ' + T('comentó') +
+          '<span class="cv-muted">' + esc(fmtAgo(a.date)) + (a.data && a.data.edited ? ' · ' + T('editado') : '') + '</span>' + cmtTools(a) + '</div>' + cmtBody(a, 'cv-cmt-b') + '</div></div>';
       }
       return '<div class="cv-log-i act">' + avatar(m, 26) + '<div>' + actText(a) + ' <span class="cv-muted">· ' + esc(fmtAgo(a.date)) + '</span></div></div>';
     }).join('') + '</div>';
@@ -600,15 +602,15 @@
   function filesSection(attachments, w) {
     var h = '';
     var canUp = w && ((upInfo && upInfo.ok) || bigToDrive()), myUps = uploads.filter(function (u) { return u.card === card.id; });
-    h += '<section class="cv-files"><div class="cv-side-h"><h3>Archivos' + (attachments.length ? ' <span class="cv-muted">' + attachments.length + '</span>' : '') + '</h3><span class="cv-side-btns">' +
-      (attachments.length > 1 ? '<button class="btn cv-sm" data-act="dl-all" title="Descargar todos los adjuntos">⤓ Todo</button>' : '') +
-      (canUp ? '<button class="btn cv-sm" data-act="upload" title="Subir archivos">+ Subir</button>' : '') + '</span></div>';
+    h += '<section class="cv-files"><div class="cv-side-h"><h3>' + T('Archivos') + (attachments.length ? ' <span class="cv-muted">' + attachments.length + '</span>' : '') + '</h3><span class="cv-side-btns">' +
+      (attachments.length > 1 ? '<button class="btn cv-sm" data-act="dl-all" title="' + T('Descargar todos los adjuntos') + '">' + T('⤓ Todo') + '</button>' : '') +
+      (canUp ? '<button class="btn cv-sm" data-act="upload" title="' + T('Subir archivos') + '">' + T('+ Subir') + '</button>' : '') + '</span></div>';
     h += myUps.map(function (u) {
       return '<div class="cv-up' + (u.err ? ' err' : '') + '" data-up="' + u.id + '"><div class="cv-up-t"><span title="' + esc(u.name) + '">' + esc(u.name) + '</span>' +
         '<span class="cv-muted" data-up-pct>' + (u.err ? esc(u.err) : upLabel(u)) + '</span></div>' +
-        (u.err ? '<button class="cv-sa-del" data-act="up-dismiss" data-up="' + u.id + '" aria-label="Quitar">×</button>'
-          : u.wait ? '<button class="btn primary cv-sm" data-act="drive-connect">Permitir subida</button>' +
-            '<button class="cv-sa-del" data-act="up-dismiss" data-up="' + u.id + '" aria-label="Cancelar">×</button>'
+        (u.err ? '<button class="cv-sa-del" data-act="up-dismiss" data-up="' + u.id + '" aria-label="' + T('Quitar') + '">×</button>'
+          : u.wait ? '<button class="btn primary cv-sm" data-act="drive-connect">' + T('Permitir subida') + '</button>' +
+            '<button class="cv-sa-del" data-act="up-dismiss" data-up="' + u.id + '" aria-label="' + T('Cancelar') + '">×</button>'
           : '<div class="cv-up-bar"><i style="width:' + Math.round(u.pct * 100) + '%"></i></div>') + '</div>';
     }).join('');
     if (attachments.length) {
@@ -620,29 +622,29 @@
         var k = kindOf(a), df = driveFile(a), ext = ((a.name || a.url || '').match(/\.([a-z0-9]{1,5})(\?|$)/i) || [, ''])[1].toUpperCase();
         var thumb = k === 'image' || df || k === 'video', vidFrame = k === 'video' && !df && !bestPreview(a);
         var open = k === 'image' ? 'lightbox' : df ? 'drive-view' : k === 'video' ? 'play-v' : 'open-url';
-        var meta = a.bytes ? fmtBytes(a.bytes) : (a.drive || a.r2 ? '' : (a.isUpload === false ? 'Enlace' : ''));
+        var meta = a.bytes ? fmtBytes(a.bytes) : (a.drive || a.r2 ? '' : (a.isUpload === false ? T('Enlace') : ''));
         var when = attTime(a) ? fmtAdded(attTime(a)) : '';
         meta = [meta, when].filter(Boolean).join(' · ');
         var dl = a.drive && !driveDl(a)
-          ? '<a class="cv-fa" href="' + esc(a.url) + '" target="_blank" rel="noopener" title="Abrir">↗</a>'
-          : viaWorker(a) || viaScriptDl(a) ? '<button class="cv-fa" data-act="dl-one" data-att="' + esc(a.id) + '" title="Descargar">↓</button>'
-          : '<a class="cv-fa" href="' + esc(dlUrl(a)) + '" target="_blank" rel="noopener" download="' + esc(a.name || '') + '" title="' + (a.r2 || driveDl(a) ? 'Descargar' : 'Para descargar: clic derecho → Guardar enlace como…') + '">↓</a>';
+          ? '<a class="cv-fa" href="' + esc(a.url) + '" target="_blank" rel="noopener" title="' + T('Abrir') + '">↗</a>'
+          : viaWorker(a) || viaScriptDl(a) ? '<button class="cv-fa" data-act="dl-one" data-att="' + esc(a.id) + '" title="' + T('Descargar') + '">↓</button>'
+          : '<a class="cv-fa" href="' + esc(dlUrl(a)) + '" target="_blank" rel="noopener" download="' + esc(a.name || '') + '" title="' + (a.r2 || driveDl(a) ? T('Descargar') : T('Para descargar: clic derecho → Guardar enlace como…')) + '">↓</a>';
         return '<div class="cv-file' + (a.id === cov ? ' is-cover' : '') + '">' +
           '<button class="cv-fth k-' + k + '" data-act="' + open + '" data-att="' + esc(a.id) + '" title="' + esc(a.name) + '">' +
           (vidFrame ? '<video data-media="' + esc(a.id) + '" data-size="thumb" muted playsinline preload="metadata" tabindex="-1"></video>'
             : thumb ? '<img data-media="' + esc(a.id) + '" data-size="thumb" alt="">' : '<span class="cv-fext">' + esc(ext || 'FILE') + '</span>') +
-          (k === 'video' ? '<span class="cv-fplay">▶</span>' : '') + (a.id === cov ? '<span class="cv-fcov">Portada</span>' : '') +
-          (a.id === newest ? '<span class="cv-fnew">Último</span>' : '') + '</button>' +
-          '<div class="cv-fn" title="' + esc(a.name) + (attTime(a) ? '\nAñadido el ' + esc(fmtDateTime(new Date(attTime(a)).toISOString())) : '') + '">' + esc(a.name || a.url) + '<small>' + esc(meta) + '</small></div>' +
+          (k === 'video' ? '<span class="cv-fplay">▶</span>' : '') + (a.id === cov ? '<span class="cv-fcov">' + T('Portada') + '</span>' : '') +
+          (a.id === newest ? '<span class="cv-fnew">' + T('Último') + '</span>' : '') + '</button>' +
+          '<div class="cv-fn" title="' + esc(a.name) + (attTime(a) ? '\n' + T('Añadido el {date}', { date: esc(fmtDateTime(new Date(attTime(a)).toISOString())) }) : '') + '">' + esc(a.name || a.url) + '<small>' + esc(meta) + '</small></div>' +
           '<div class="cv-facts">' + dl +
-          (w && k === 'image' && a.isUpload !== false && !a.drive && a.id !== cov ? '<button class="cv-fa" data-act="set-cover" data-att="' + esc(a.id) + '" title="Usar como portada">★</button>' : '') +
-          (w ? '<button class="cv-fa del" data-act="del-att" data-att="' + esc(a.id) + '" title="Eliminar" aria-label="Eliminar">' +
+          (w && k === 'image' && a.isUpload !== false && !a.drive && a.id !== cov ? '<button class="cv-fa" data-act="set-cover" data-att="' + esc(a.id) + '" title="' + T('Usar como portada') + '">★</button>' : '') +
+          (w ? '<button class="cv-fa del" data-act="del-att" data-att="' + esc(a.id) + '" title="' + T('Eliminar') + '" aria-label="' + T('Eliminar') + '">' +
             '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>' : '') +
           '</div></div>';
       }).join('') + '</div>';
     }
-    if (canUp) h += '<div class="cv-drop" data-act="upload">Suelta archivos aquí o pega con <kbd>⌘V</kbd></div>';
-    else if (!attachments.length) h += '<div class="cv-muted">Sin archivos.</div>';
+    if (canUp) h += '<div class="cv-drop" data-act="upload">' + T('Suelta archivos aquí o pega con <kbd>⌘V</kbd>') + '</div>';
+    else if (!attachments.length) h += '<div class="cv-muted">' + T('Sin archivos.') + '</div>';
     h += '</section>';
     return h;
   }
@@ -655,14 +657,14 @@
   }
   function cmtTools(a) {
     if (!ctx.canWrite() || !isMine(a) || sp.editCmt === a.id) return '';
-    return '<span class="cv-cmt-tools"><button class="cv-lnk" data-act="cmt-edit" data-cmt="' + esc(a.id) + '">Editar</button>' +
-      '<button class="cv-lnk muted" data-act="cmt-del" data-cmt="' + esc(a.id) + '">Eliminar</button></span>';
+    return '<span class="cv-cmt-tools"><button class="cv-lnk" data-act="cmt-edit" data-cmt="' + esc(a.id) + '">' + T('Editar') + '</button>' +
+      '<button class="cv-lnk muted" data-act="cmt-del" data-cmt="' + esc(a.id) + '">' + T('Eliminar') + '</button></span>';
   }
   function cmtBody(a, cls) {
     if (sp.editCmt === a.id) {
-      return '<div class="cv-cmt-edit">' + rteHtml('cmt-' + a.id, (a.data && a.data.text) || '', 'Comentario') +
-        '<div class="cv-actions"><button class="btn primary cv-sm" data-act="cmt-save" data-cmt="' + esc(a.id) + '">Guardar</button>' +
-        '<button class="btn cv-sm" data-act="cmt-cancel">Cancelar</button><span class="cv-muted"><kbd>⌘</kbd> <kbd>Enter</kbd> guardar</span></div></div>';
+      return '<div class="cv-cmt-edit">' + rteHtml('cmt-' + a.id, (a.data && a.data.text) || '', T('Comentario')) +
+        '<div class="cv-actions"><button class="btn primary cv-sm" data-act="cmt-save" data-cmt="' + esc(a.id) + '">' + T('Guardar') + '</button>' +
+        '<button class="btn cv-sm" data-act="cmt-cancel">' + T('Cancelar') + '</button><span class="cv-muted"><kbd>⌘</kbd> <kbd>Enter</kbd> ' + T('guardar') + '</span></div></div>';
     }
     return '<div class="' + cls + ' cv-md">' + md(a.data && a.data.text) + '</div>';
   }
@@ -670,7 +672,7 @@
   function saveComment(id, ed) {
     var a = actById(id);
     if (!a || !ed) return;
-    if (ed.querySelector('[data-cimg-up]')) { ctx.toast('Espera a que termine de subir la imagen'); return; }
+    if (ed.querySelector('[data-cimg-up]')) { ctx.toast(T('Espera a que termine de subir la imagen')); return; }
     var txt = rteMd(ed);
     if (!txt) { deleteComment(id); return; }
     if (txt === ((a.data && a.data.text) || '')) { sp.editCmt = null; paint(); return; }
@@ -678,43 +680,43 @@
     var old = a.data ? a.data.text : '';
     a.data = Object.assign({}, a.data, { text: txt, edited: true });
     sp.editCmt = null; paint(); setBusy(true);
-    ctx.api('PUT', '/actions/' + id, { text: txt }).then(function () { ctx.toast('Comentario editado'); }).catch(function (err) {
+    ctx.api('PUT', '/actions/' + id, { text: txt }).then(function () { ctx.toast(T('Comentario editado')); }).catch(function (err) {
       a.data.text = old; paint();
-      ctx.toast('No se pudo editar el comentario: ' + (err && err.message || err), true);
+      ctx.toast(T('No se pudo editar el comentario: {e}', { e: err && err.message || err }), true);
     }).then(function () { setBusy(false); });
   }
   function deleteComment(id) {
     var a = actById(id);
     if (!a || !needWrite()) return;
-    if (!confirm('¿Eliminar este comentario? No se puede deshacer.')) return;
+    if (!confirm(T('¿Eliminar este comentario? No se puede deshacer.'))) return;
     var before = full.actions.slice();
     full.actions = full.actions.filter(function (x) { return x.id !== id; });
     if (sp.editCmt === id) sp.editCmt = null;
     paint(); setBusy(true);
-    ctx.api('DELETE', '/actions/' + id).then(function () { ctx.toast('Comentario eliminado'); }).catch(function (err) {
+    ctx.api('DELETE', '/actions/' + id).then(function () { ctx.toast(T('Comentario eliminado')); }).catch(function (err) {
       full.actions = before; paint();
-      ctx.toast('No se pudo eliminar el comentario: ' + (err && err.message || err), true);
+      ctx.toast(T('No se pudo eliminar el comentario: {e}', { e: err && err.message || err }), true);
     }).then(function () { setBusy(false); });
   }
 
   // Conversación: comentarios y movimientos, del más antiguo al más reciente
   function conversation(acts, nComments, w) {
-    var h = '<section class="cv-conv"><div class="cv-side-h"><h3>Conversación' + (full ? ' <span class="cv-muted">' + nComments + ' comentario' + (nComments === 1 ? '' : 's') + '</span>' : '') + '</h3></div>';
+    var h = '<section class="cv-conv"><div class="cv-side-h"><h3>' + T('Conversación') + (full ? ' <span class="cv-muted">' + T(nComments === 1 ? '{n} comentario' : '{n} comentarios', { n: nComments }) + '</span>' : '') + '</h3></div>';
     if (full) {
       var list = acts.filter(function (a) { return isComment(a) || (a.type === 'updateCard' && a.data && a.data.listAfter) || a.type === 'addAttachmentToCard'; }).slice(0, 40).reverse();
       h += list.length ? list.map(function (a) {
         var m = a.memberCreator || {};
         if (!isComment(a)) return '<div class="cv-act">' + actText(a) + ' <span>· ' + esc(fmtAgo(a.date)) + '</span></div>';
         return '<div class="cv-msg" data-cmt="' + esc(a.id) + '">' + avatar(m, 28) + '<div><div class="cv-msg-h"><strong>' + esc(m.fullName || '') + '</strong><span class="cv-muted">' + esc(fmtAgo(a.date)) +
-          (a.data && a.data.edited ? ' · editado' : '') + '</span>' + cmtTools(a) + '</div>' + cmtBody(a, 'cv-bub') + '</div></div>';
-      }).join('') : '<div class="cv-muted">Sin comentarios todavía.</div>';
+          (a.data && a.data.edited ? ' · ' + T('editado') : '') + '</span>' + cmtTools(a) + '</div>' + cmtBody(a, 'cv-bub') + '</div></div>';
+      }).join('') : '<div class="cv-muted">' + T('Sin comentarios todavía.') + '</div>';
     } else if (!w) {
-      h += '<div class="cv-muted">' + ((card.badges && card.badges.comments) ? card.badges.comments + ' comentario(s). ' : '') + 'Autoriza el calendario para ver y escribir comentarios.</div>';
-    } else h += '<div class="cv-muted">Cargando…</div>';
+      h += '<div class="cv-muted">' + ((card.badges && card.badges.comments) ? T('{n} comentario(s).', { n: card.badges.comments }) + ' ' : '') + T('Autoriza el calendario para ver y escribir comentarios.') + '</div>';
+    } else h += '<div class="cv-muted">' + T('Cargando…') + '</div>';
     h += '</section></div>';
     if (w) {
-      h += '<form class="cv-comment">' + rteHtml('comment', '', 'Escribe un comentario… @ para mencionar') +
-        '<div class="cv-comment-f"><span class="cv-muted"><kbd>⌘</kbd> <kbd>Enter</kbd> para enviar</span><button class="btn primary cv-sm">Enviar</button></div></form>';
+      h += '<form class="cv-comment">' + rteHtml('comment', '', T('Escribe un comentario… @ para mencionar')) +
+        '<div class="cv-comment-f"><span class="cv-muted"><kbd>⌘</kbd> <kbd>Enter</kbd> ' + T('para enviar') + '</span><button class="btn primary cv-sm">' + T('Enviar') + '</button></div></form>';
     }
     return h;
   }
@@ -722,12 +724,12 @@
   // ───── Pestaña Vista previa en redes ─────
   function spOpts(attachments) {
     var board = ctx.board() || {};
-    var bname = ((board && board.name) || 'Tu marca').replace(/\s*\(.*?\)\s*/g, ' ').trim();
+    var bname = ((board && board.name) || T('Tu marca')).replace(/\s*\(.*?\)\s*/g, ' ').trim();
     return {
       card: card, attachments: attachments, slide: sp.slide, expanded: sp.expanded,
       kindOf: kindOf, bestPreview: bestPreview, esc: esc,
-      when: card.due ? fmtDateTime(card.due) : 'Sin fecha',
-      whenShort: card.due ? new Date(card.due).toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit' }) : '',
+      when: card.due ? fmtDateTime(card.due) : T('Sin fecha'),
+      whenShort: card.due ? new Date(card.due).toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit', hour12: false }) : '',
       account: {
         name: bname,
         handle: bname.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '').slice(0, 24) || 'tumarca',
@@ -739,9 +741,9 @@
   function previewMain(nets, attachments) {
     var cur = curNet(nets), o = spOpts(attachments), one = sp.layout === 'one' || nets.length === 1;
     var media = attachments.filter(function (a) { return kindOf(a) !== 'file'; });
-    var h = '<div class="pv-bar"><b>Cómo se verá</b><span class="cv-muted">' + (media.length ? esc(media.map(function (a) { return a.name; }).slice(0, 2).join(', ')) + (media.length > 2 ? '…' : '') + ' · ' : 'Sin imagen ni vídeo · ') +
-      esc(card.due ? fmtLong(card.due, true) : 'sin fecha') + '</span><span class="cv-sp"></span>' +
-      (nets.length > 1 ? '<div class="cv-seg"><button class="' + (one ? '' : 'on') + '" data-act="pv-layout" data-l="side">Lado a lado</button><button class="' + (one ? 'on' : '') + '" data-act="pv-layout" data-l="one">Una a una</button></div>' : '') + '</div>';
+    var h = '<div class="pv-bar"><b>' + T('Cómo se verá') + '</b><span class="cv-muted">' + (media.length ? esc(media.map(function (a) { return a.name; }).slice(0, 2).join(', ')) + (media.length > 2 ? '…' : '') + ' · ' : T('Sin imagen ni vídeo') + ' · ') +
+      esc(card.due ? fmtLong(card.due, true) : T('sin fecha')) + '</span><span class="cv-sp"></span>' +
+      (nets.length > 1 ? '<div class="cv-seg"><button class="' + (one ? '' : 'on') + '" data-act="pv-layout" data-l="side">' + T('Lado a lado') + '</button><button class="' + (one ? 'on' : '') + '" data-act="pv-layout" data-l="one">' + T('Una a una') + '</button></div>' : '') + '</div>';
     if (one && nets.length > 1) {
       h += '<div class="sp-tabs">' + nets.map(function (d) {
         return '<button class="sp-tab' + (d.key === cur.key ? ' on' : '') + '" data-act="sp-net" data-net="' + d.key + '">' + esc(d.label) + '</button>';
@@ -755,8 +757,8 @@
       return '<div class="pv-ph"><div class="sp-phone' + (d.key === cur.key && !one ? ' sel' : '') + '" data-act="sp-net" data-net="' + d.key + '" data-phone="' + d.key + '">' +
         CalSocial.phone(Object.assign({}, o, { text: sp.draftNet === d.net ? sp.draft : null }), d.key) + '</div>' +
         '<div class="pv-lab"><span class="cv-ni n-' + d.net + '"></span>' + esc(d.label) + '</div>' +
-        '<div class="pv-st"><span>' + (cp.own ? 'Copy personalizado' : 'Copy general') + '</span>' +
-        (bad ? '<span class="w">⚠ ' + bad + ' aviso' + (bad > 1 ? 's' : '') + '</span>' : '<span class="ok">✓ todo bien</span>') + '</div></div>';
+        '<div class="pv-st"><span>' + (cp.own ? T('Copy personalizado') : T('Copy general')) + '</span>' +
+        (bad ? '<span class="w">⚠ ' + T(bad > 1 ? '{n} avisos' : '{n} aviso', { n: bad }) + '</span>' : '<span class="ok">' + T('✓ todo bien') + '</span>') + '</div></div>';
     }).join('') + '</div>';
     return h;
   }
@@ -768,26 +770,26 @@
     var draft = sp.draftNet === net ? sp.draft : cp.text, dirty = sp.draftNet === net && sp.draft !== cp.text;
     var t = CalSocial.plain(draft), fold = CalSocial.NETS[net].fold, limit = CalSocial.NETS[net].limit;
     var h = '<div class="cv-side-scroll pv-side">';
-    h += '<section><div class="cv-side-h"><h3>Copy para ' + esc(name) + '</h3>' +
-      (w ? '<button class="switch' + (cp.own ? ' on' : '') + '" data-act="pv-own" role="switch" aria-checked="' + cp.own + '"><i></i>Personalizado</button>' : '') + '</div>';
-    h += '<p class="cv-muted pv-hint">' + (cp.own ? 'Solo para ' + esc(name) + '. Las demás redes no cambian.' : 'Es el copy general' + (users.length > 1 ? ': lo usan ' + esc(users.join(' y ')) : '') + '. Activa «Personalizado» para cambiarlo solo en ' + esc(name) + '.') + '</p>';
+    h += '<section><div class="cv-side-h"><h3>' + T('Copy para {name}', { name: esc(name) }) + '</h3>' +
+      (w ? '<button class="switch' + (cp.own ? ' on' : '') + '" data-act="pv-own" role="switch" aria-checked="' + cp.own + '"><i></i>' + T('Personalizado') + '</button>' : '') + '</div>';
+    h += '<p class="cv-muted pv-hint">' + (cp.own ? T('Solo para {name}. Las demás redes no cambian.', { name: esc(name) }) : T('Es el copy general') + (users.length > 1 ? T(': lo usan {list}', { list: esc(users.join(T(' y '))) }) : '') + '. ' + T('Activa «Personalizado» para cambiarlo solo en {name}.', { name: esc(name) })) + '</p>';
     if (w) h += '<textarea class="pv-ta" rows="6" data-pv-ta data-keep="pv-' + net + '" data-mention>' + esc(draft) + '</textarea>';
     else h += '<div class="cv-copy-tx">' + richText(t) + '</div>';
-    h += '<div class="pv-meta"><span data-pv-count>' + fmtN(t.length) + ' / ' + fmtN(limit) + '</span><span>' + countTags(t) + ' hashtags</span><span class="cv-sp"></span>' +
-      (dirty ? '<button class="btn cv-sm" data-act="pv-discard">Descartar</button><button class="btn primary cv-sm" data-act="pv-save">Guardar</button>' : '') + '</div>';
+    h += '<div class="pv-meta"><span data-pv-count>' + fmtN(t.length) + ' / ' + fmtN(limit) + '</span><span>' + T('{n} hashtags', { n: countTags(t) }) + '</span><span class="cv-sp"></span>' +
+      (dirty ? '<button class="btn cv-sm" data-act="pv-discard">' + T('Descartar') + '</button><button class="btn primary cv-sm" data-act="pv-save">' + T('Guardar') + '</button>' : '') + '</div>';
     if (t.length > fold && net !== 'x') {
       var cut = t.slice(0, fold).replace(/\s+\S*$/, '');
-      h += '<div class="pv-fold"><span>En el feed se corta aquí:</span> «…' + esc(cut.slice(-40)) + '» <b>… más</b></div>';
+      h += '<div class="pv-fold"><span>' + T('En el feed se corta aquí:') + '</span> «…' + esc(cut.slice(-40)) + '» <b>… ' + T('más') + '</b></div>';
     }
     h += '</section>';
     var rv = CalSocial.review(Object.assign({}, o, { text: sp.draftNet === net ? sp.draft : null }), cur.key);
-    h += '<section><div class="cv-side-h"><h3>Revisión antes de publicar</h3></div><div class="pv-review">' + rv.map(function (x) {
+    h += '<section><div class="cv-side-h"><h3>' + T('Revisión antes de publicar') + '</h3></div><div class="pv-review">' + rv.map(function (x) {
       return '<div class="' + x.lvl + '"><span>' + (x.lvl === 'ok' ? '✓' : x.lvl === 'warn' ? '!' : '✕') + '</span>' + esc(x.text) + '</div>';
     }).join('') + '</div></section>';
     var media = attachments.filter(function (a) { return kindOf(a) !== 'file'; });
     var sched = (ctx.lists() || []).filter(function (l) { return /programad|publicad|scheduled/i.test(l.name) && l.id !== card.idList; })[0];
-    h += '<section class="pv-acts"><button class="btn cv-sm" data-act="copy-clip" data-net="' + (cp.own ? net : 'gen') + '">⧉ Copiar copy</button>' +
-      (media.length ? '<button class="btn cv-sm" data-act="pv-dl">⤓ Descargar ' + (kindOf(media[0]) === 'video' ? 'vídeo' : media.length > 1 ? 'imágenes' : 'imagen') + '</button>' : '') +
+    h += '<section class="pv-acts"><button class="btn cv-sm" data-act="copy-clip" data-net="' + (cp.own ? net : 'gen') + '">' + T('⧉ Copiar copy') + '</button>' +
+      (media.length ? '<button class="btn cv-sm" data-act="pv-dl">' + T(kindOf(media[0]) === 'video' ? '⤓ Descargar vídeo' : media.length > 1 ? '⤓ Descargar imágenes' : '⤓ Descargar imagen') + '</button>' : '') +
       (w && sched ? '<button class="btn cv-sm" data-act="pv-move" data-list="' + esc(sched.id) + '">→ ' + esc(sched.name) + '</button>' : '') + '</section>';
     return h + '</div>';
   }
@@ -820,9 +822,9 @@
   function fmtAdded(t) {
     var d = new Date(t), now = new Date(), day = 864e5;
     var start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    var hm = d.toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit' });
-    if (t >= start) return 'hoy ' + hm;
-    if (t >= start - day) return 'ayer ' + hm;
+    var hm = d.toLocaleTimeString(ctx.locale, { hour: '2-digit', minute: '2-digit', hour12: false });
+    if (t >= start) return T('hoy {time}', { time: hm });
+    if (t >= start - day) return T('ayer {time}', { time: hm });
     return d.toLocaleDateString(ctx.locale, d.getFullYear() === now.getFullYear() ? { day: 'numeric', month: 'short' } : { day: 'numeric', month: 'short', year: 'numeric' }) + ' ' + hm;
   }
   function fmtBytes(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
@@ -890,7 +892,7 @@
         function () { img.classList.remove('loading'); img.setAttribute('data-ok', '1'); },
         function () {
           img.classList.remove('loading'); img.classList.add('failed');
-          img.title = a.isUpload && !ctx.canWrite() ? 'Autoriza el calendario para ver la imagen' : 'No se pudo cargar la imagen';
+          img.title = a.isUpload && !ctx.canWrite() ? T('Autoriza el calendario para ver la imagen') : T('No se pudo cargar la imagen');
         });
     });
   }
@@ -913,7 +915,7 @@
     v.addEventListener('loadedmetadata', function () { if (v.paused && v.currentTime === 0) { try { v.currentTime = 0.1; } catch (e) {} } }, { once: true });
   }
   function spCount(ta) {
-    var c = $('[data-sp-count]'); if (c) c.textContent = ta.value.trim().length.toLocaleString('es-ES') + ' caracteres';
+    var c = $('[data-sp-count]'); if (c) c.textContent = T('{n} caracteres', { n: ta.value.trim().length.toLocaleString(window.CalI18n.locale) });
   }
   function mediaFail(img, a, needAuth) {
     var box = img.parentNode;
@@ -923,7 +925,7 @@
     if (!box.querySelector('.cv-miss')) {
       var s = document.createElement('span');
       s.className = 'cv-miss';
-      s.textContent = needAuth ? 'Autoriza para ver' : 'Sin vista previa';
+      s.textContent = needAuth ? T('Autoriza para ver') : T('Sin vista previa');
       box.insertBefore(s, box.firstChild);
     }
   }
@@ -936,15 +938,15 @@
     if (!dv) {
       dv = document.createElement('div');
       dv.className = 'cv-lb cv-dv';
-      dv.innerHTML = '<div class="cv-dv-box"><div class="cv-dv-h"><span></span><a target="_blank" rel="noopener">Abrir en otra pestaña ↗</a>' +
-        '<button class="cv-lb-x" aria-label="Cerrar">×</button></div><iframe allow="autoplay; fullscreen" allowfullscreen></iframe>' +
-        '<p class="cv-dv-tip">¿No se ve? Ábrelo en otra pestaña. Los vídeos recién subidos tardan unos minutos en estar listos.</p></div>';
+      dv.innerHTML = '<div class="cv-dv-box"><div class="cv-dv-h"><span></span><a target="_blank" rel="noopener">' + T('Abrir en otra pestaña ↗') + '</a>' +
+        '<button class="cv-lb-x" aria-label="' + T('Cerrar') + '">×</button></div><iframe allow="autoplay; fullscreen" allowfullscreen></iframe>' +
+        '<p class="cv-dv-tip">' + T('¿No se ve? Ábrelo en otra pestaña. Los vídeos recién subidos tardan unos minutos en estar listos.') + '</p></div>';
       document.body.appendChild(dv);
       var closeDv = function () { dv.hidden = true; dv.querySelector('iframe').src = 'about:blank'; };
       dv.addEventListener('click', function (e) { if (e.target === dv || e.target.closest('.cv-lb-x')) closeDv(); });
       document.addEventListener('keydown', function (e) { if (dv && !dv.hidden && e.key === 'Escape') { e.stopPropagation(); closeDv(); } }, true);
     }
-    dv.querySelector('.cv-dv-h span').textContent = a.name || 'Archivo';
+    dv.querySelector('.cv-dv-h span').textContent = a.name || T('Archivo');
     dv.querySelector('.cv-dv-h a').href = a.url;
     dv.querySelector('iframe').src = window.CalDrive.viewUrl(a.drive.id);
     dv.hidden = false;
@@ -960,7 +962,7 @@
     loadInto(v, a, 'full', null, function () {
       var p = document.createElement('div');
       p.className = 'cv-miss';
-      p.innerHTML = 'No se pudo reproducir aquí. <a href="' + esc(a.url) + '" target="_blank" rel="noopener">Abrir el vídeo</a>';
+      p.innerHTML = T('No se pudo reproducir aquí.') + ' <a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + T('Abrir el vídeo') + '</a>';
       v.replaceWith(p);
     });
   }
@@ -973,8 +975,8 @@
     if (!lb) {
       lb = document.createElement('div');
       lb.className = 'cv-lb';
-      lb.innerHTML = '<button class="cv-lb-x" aria-label="Cerrar">×</button><button class="cv-lb-p" aria-label="Anterior">‹</button>' +
-        '<figure><img alt=""><figcaption></figcaption></figure><button class="cv-lb-n" aria-label="Siguiente">›</button>';
+      lb.innerHTML = '<button class="cv-lb-x" aria-label="' + T('Cerrar') + '">×</button><button class="cv-lb-p" aria-label="' + T('Anterior') + '">‹</button>' +
+        '<figure><img alt=""><figcaption></figcaption></figure><button class="cv-lb-n" aria-label="' + T('Siguiente') + '">›</button>';
       document.body.appendChild(lb);
       lb.addEventListener('click', function (e) {
         if (e.target.closest('.cv-lb-p')) showLb(lbIdx - 1);
@@ -997,11 +999,11 @@
     var a = lbList[lbIdx], img = lb.querySelector('img'), cap = lb.querySelector('figcaption');
     lb.querySelector('.cv-lb-p').hidden = lb.querySelector('.cv-lb-n').hidden = lbList.length < 2;
     cap.innerHTML = esc(a.name) + (lbList.length > 1 ? ' · ' + (lbIdx + 1) + '/' + lbList.length : '') +
-      ' · <a href="' + esc(a.url) + '" target="_blank" rel="noopener">Abrir original</a>';
+      ' · <a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + T('Abrir original') + '</a>';
     img.removeAttribute('src'); lb.classList.add('loading');
     loadInto(img, a, 'full', function () { lb.classList.remove('loading'); }, function () {
       lb.classList.remove('loading');
-      cap.innerHTML = esc(a.name) + ' · No se pudo mostrar · <a href="' + esc(a.url) + '" target="_blank" rel="noopener">Abrir original</a>';
+      cap.innerHTML = esc(a.name) + ' · ' + T('No se pudo mostrar') + ' · <a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + T('Abrir original') + '</a>';
     });
   }
   function closeLightbox() { if (lb) lb.hidden = true; }
@@ -1023,8 +1025,8 @@
     });
     list.sort(function (a, b) { return (b.onCard - a.onCard) || a.fullName.localeCompare(b.fullName); });
     list = list.concat([
-      { username: 'card', fullName: 'Todos los miembros de la tarjeta', special: true },
-      { username: 'board', fullName: 'Todos los miembros del tablero', special: true }
+      { username: 'card', fullName: T('Todos los miembros de la tarjeta'), special: true },
+      { username: 'board', fullName: T('Todos los miembros del tablero'), special: true }
     ]);
     if (!q) return list.slice(0, 8);
     return list.filter(function (x) {
@@ -1083,7 +1085,7 @@
     }
   }
   function renderMention() {
-    mm.menu.innerHTML = '<div class="cv-mmenu-h">Mencionar</div>' + mm.items.map(function (x, i) {
+    mm.menu.innerHTML = '<div class="cv-mmenu-h">' + T('Mencionar') + '</div>' + mm.items.map(function (x, i) {
       var av = x.special ? '<span class="cv-av" style="width:24px;height:24px">@</span>' : avatar(x.m, 24);
       return '<div class="cv-mitem' + (i === mm.sel ? ' sel' : '') + '" role="option" data-i="' + i + '">' + av +
         '<span class="cv-mname">' + esc(x.fullName) + '</span><span class="cv-muser">@' + esc(x.username) + '</span></div>';
@@ -1132,7 +1134,7 @@
       else if (act === 'date-save' || act === 'date-clear') saveDates(act === 'date-clear');
       else if (act === 'fix-desc') {
         var nd0 = fixDesc(card, descIssues(card));
-        save('PUT', '/cards/' + card.id, { desc: nd0 }, function (c) { c.desc = nd0; }, 'Descripción actualizada');
+        save('PUT', '/cards/' + card.id, { desc: nd0 }, function (c) { c.desc = nd0; }, T('Descripción actualizada'));
       }
       else if (act === 'ignore-warn') { ignoreWarn[card.id] = true; paint(); }
       else if (act === 'copy-edit') {
@@ -1144,17 +1146,17 @@
       else if (act === 'copy-save') saveCopy(b.getAttribute('data-net'), $('[data-copy-ta]').value);
       else if (act === 'copy-reset') {
         var rn = b.getAttribute('data-net');
-        if (!confirm('¿Quitar el copy propio de ' + CalSocial.NETS[rn].name + ' y volver a usar el copy general?')) return;
+        if (!confirm(T('¿Quitar el copy propio de {name} y volver a usar el copy general?', { name: CalSocial.NETS[rn].name }))) return;
         saveCopy(rn, '');
       }
       else if (act === 'copy-clip') {
         var cn = b.getAttribute('data-net'), ctext = CalSocial.copyFor(card.desc, cn === 'gen' ? null : cn).text;
         if (sp.tab === 'preview' && sp.draftNet && (cn === 'gen' || cn === sp.draftNet)) ctext = sp.draft;
-        clip(CalSocial.plain(ctext), 'Copy copiado');
+        clip(CalSocial.plain(ctext), T('Copy copiado'));
       }
       else if (act === 'set-cover') {
         var cid0 = b.getAttribute('data-att');
-        save('PUT', '/cards/' + card.id, { idAttachmentCover: cid0 }, function (c) { c.cover = Object.assign({}, c.cover || {}, { idAttachment: cid0 }); }, 'Portada cambiada');
+        save('PUT', '/cards/' + card.id, { idAttachmentCover: cid0 }, function (c) { c.cover = Object.assign({}, c.cover || {}, { idAttachment: cid0 }); }, T('Portada cambiada'));
       }
       else if (act === 'play-v') openVideo(b.getAttribute('data-att'));
       else if (act === 'open-url') { var ua = attById(b.getAttribute('data-att')); if (ua) window.open(ua.url, '_blank', 'noopener'); }
@@ -1163,9 +1165,9 @@
       else if (act === 'pv-save') savePv();
       else if (act === 'pv-discard') { sp.draftNet = null; sp.draft = null; paint(); }
       else if (act === 'pv-dl') pvDownload();
-      else if (act === 'pv-move') { var lid0 = b.getAttribute('data-list'); save('PUT', '/cards/' + card.id, { idList: lid0 }, function (c) { c.idList = lid0; }, 'Tarjeta movida'); }
+      else if (act === 'pv-move') { var lid0 = b.getAttribute('data-list'); save('PUT', '/cards/' + card.id, { idList: lid0 }, function (c) { c.idList = lid0; }, T('Tarjeta movida')); }
       else if (act === 'trello') ctx.openInTrello(card);
-      else if (act === 'auth') ctx.askAuth('Autoriza una vez el calendario para editar tarjetas.');
+      else if (act === 'auth') ctx.askAuth(T('Autoriza una vez el calendario para editar tarjetas.'));
       else if (act === 'copy') copyLink();
       else if (act === 'cv-tab') { sp.tab = b.getAttribute('data-tab'); paint(); }
       else if (act === 'dl-all') downloadAll();
@@ -1189,12 +1191,12 @@
       else if (act === 'sp-cancel') { sp.editing = false; paint(); }
       else if (act === 'sp-save' || act === 'sp-reset') {
         var cur = CalSocial.current(card, sp.net), nm = CalSocial.NETS[cur.net].name;
-        if (act === 'sp-reset' && !confirm('¿Quitar el copy propio de ' + nm + ' y volver a usar el copy general?')) return;
+        if (act === 'sp-reset' && !confirm(T('¿Quitar el copy propio de {name} y volver a usar el copy general?', { name: nm }))) return;
         var val = act === 'sp-save' ? $('[data-sp-copy]').value : '';
         var nd = CalSocial.setCopy(card.desc || '', cur.net, val);
         sp.editing = false;
         save('PUT', '/cards/' + card.id, { desc: nd }, function (c) { c.desc = nd; },
-          val.trim() ? 'Copy de ' + nm + ' guardado' : 'Ahora ' + nm + ' usa el copy general');
+          val.trim() ? T('Copy de {name} guardado', { name: nm }) : T('Ahora {name} usa el copy general', { name: nm }));
       }
       else if (act === 'sp-slide') { sp.slide = +b.getAttribute('data-to'); paint(); }
       else if (act === 'sp-more') { sp.expanded = true; paint(); }
@@ -1239,7 +1241,7 @@
       }
       if (f === 'idList') {
         var v = el.value;
-        save('PUT', '/cards/' + card.id, { idList: v }, function (c) { c.idList = v; }, 'Tarjeta movida');
+        save('PUT', '/cards/' + card.id, { idList: v }, function (c) { c.idList = v; }, T('Tarjeta movida'));
       } else if (f === 'due') {
         var due = el.value ? new Date(el.value).toISOString() : null;
         save('PUT', '/cards/' + card.id, { due: due }, function (c) { c.due = due; if (!due) c.dueComplete = false; });
@@ -1377,7 +1379,7 @@
       var f = e.target;
       if (f.classList.contains('cv-comment')) {
         var ced = f.querySelector('.rte-ed'), txt = ced ? rteMd(ced) : '';
-        if (ced && ced.querySelector('[data-cimg-up]')) { ctx.toast('Espera a que termine de subir la imagen'); return; }
+        if (ced && ced.querySelector('[data-cimg-up]')) { ctx.toast(T('Espera a que termine de subir la imagen')); return; }
         if (!txt || !needWrite()) return;
         setBusy(true);
         ctx.api('POST', '/cards/' + card.id + '/actions/comments', { text: txt }).then(function (a) {
@@ -1389,7 +1391,7 @@
           paint();
           var nt = root.querySelector('.cv-comment .rte-ed');
           if (nt) nt.focus();
-        }).catch(function (err) { ctx.toast('No se pudo comentar: ' + (err && err.message || err), true); })
+        }).catch(function (err) { ctx.toast(T('No se pudo comentar: {e}', { e: err && err.message || err }), true); })
           .then(function () { setBusy(false); });
       } else if (f.classList.contains('cv-additem')) {
         var name = f.querySelector('input').value.trim(), clId = f.getAttribute('data-cl');
@@ -1401,7 +1403,7 @@
           paint();
           var inp = root.querySelector('.cv-additem[data-cl="' + clId + '"] input');
           if (inp) inp.focus();
-        }).catch(function (err) { ctx.toast('No se pudo añadir: ' + (err && err.message || err), true); })
+        }).catch(function (err) { ctx.toast(T('No se pudo añadir: {e}', { e: err && err.message || err }), true); })
           .then(function () { setBusy(false); });
       }
     });
@@ -1414,7 +1416,7 @@
     ed.removeAttribute('data-keep');
     sp.editDesc = false;
     if (v === String(card.desc || '').trim()) { paint(); return; }
-    save('PUT', '/cards/' + card.id, { desc: v }, function (c) { c.desc = v; }, 'Descripción guardada');
+    save('PUT', '/cards/' + card.id, { desc: v }, function (c) { c.desc = v; }, T('Descripción guardada'));
   }
   // Archivar: la tarjeta desaparece del calendario (en Trello se puede recuperar desde «Elementos archivados»).
   function archiveCard() {
@@ -1424,14 +1426,14 @@
     ctx.onChange(c);
     close();
     ctx.api('PUT', '/cards/' + c.id, { closed: true }).then(function () {
-      ctx.toast('Tarjeta archivada: «' + name + '»', false, { label: 'Deshacer', fn: function () {
+      ctx.toast(T('Tarjeta archivada: «{name}»', { name: name }), false, { label: T('Deshacer'), fn: function () {
         c.closed = false; ctx.onChange(c);
-        ctx.api('PUT', '/cards/' + c.id, { closed: false }).then(function () { ctx.toast('Tarjeta recuperada'); })
-          .catch(function (err) { c.closed = true; ctx.onChange(c); ctx.toast('No se pudo recuperar: ' + (err && err.message || err), true); });
+        ctx.api('PUT', '/cards/' + c.id, { closed: false }).then(function () { ctx.toast(T('Tarjeta recuperada')); })
+          .catch(function (err) { c.closed = true; ctx.onChange(c); ctx.toast(T('No se pudo recuperar: {e}', { e: err && err.message || err }), true); });
       } });
     }).catch(function (err) {
       c.closed = false; ctx.onChange(c);
-      ctx.toast('No se pudo archivar: ' + (err && err.message || err), true);
+      ctx.toast(T('No se pudo archivar: {e}', { e: err && err.message || err }), true);
     });
   }
   function closePops() { root.querySelectorAll('.cv-pop').forEach(function (p) { p.hidden = true; }); }
@@ -1448,7 +1450,7 @@
     if (dd) { var a = dd.split('-'), tm = (dt || pad(ctx.defaultHour) + ':00').split(':'); due = new Date(+a[0], +a[1] - 1, +a[2], +tm[0], +tm[1]).toISOString(); }
     if (sd) { var b2 = sd.split('-'); start = new Date(+b2[0], +b2[1] - 1, +b2[2], ctx.defaultHour).toISOString(); }
     var body = { due: due, start: start, dueComplete: due ? done : false };
-    save('PUT', '/cards/' + card.id, body, function (c) { c.due = due; c.start = start; c.dueComplete = body.dueComplete; }, clear ? 'Fechas quitadas' : 'Fechas guardadas');
+    save('PUT', '/cards/' + card.id, body, function (c) { c.due = due; c.start = start; c.dueComplete = body.dueComplete; }, clear ? T('Fechas quitadas') : T('Fechas guardadas'));
   }
   function saveCopy(key, val) {
     var net = key === 'gen' ? null : key, desc = card.desc || '';
@@ -1457,14 +1459,14 @@
     sp.editCopy = null;
     var k = $('[data-copy-ta]'); if (k) k.removeAttribute('data-keep');
     save('PUT', '/cards/' + card.id, { desc: nd }, function (c) { c.desc = nd; },
-      !val.trim() && net ? 'Ahora ' + CalSocial.NETS[net].name + ' usa el copy general' : (hasSecs || !net ? 'Copy guardado' : 'Copy guardado'));
+      !val.trim() && net ? T('Ahora {name} usa el copy general', { name: CalSocial.NETS[net].name }) : T('Copy guardado'));
   }
   function clip(text, msg) {
-    var ok = function () { ctx.toast(msg || 'Copiado'); };
+    var ok = function () { ctx.toast(msg || T('Copiado')); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fb); else fb();
     function fb() {
       var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); ok(); } catch (e) { ctx.toast('No se pudo copiar', true); }
+      try { document.execCommand('copy'); ok(); } catch (e) { ctx.toast(T('No se pudo copiar'), true); }
       ta.remove();
     }
   }
@@ -1498,14 +1500,14 @@
     else nd = val; // sin secciones: el copy es toda la descripción
     sp.draftNet = null; sp.draft = null;
     var k = $('[data-pv-ta]'); if (k) k.removeAttribute('data-keep');
-    save('PUT', '/cards/' + card.id, { desc: nd }, function (c) { c.desc = nd; }, 'Copy de ' + CalSocial.NETS[cur.net].name + ' guardado');
+    save('PUT', '/cards/' + card.id, { desc: nd }, function (c) { c.desc = nd; }, T('Copy de {name} guardado', { name: CalSocial.NETS[cur.net].name }));
   }
   function togglePvOwn() {
     if (!needWrite()) return;
     var nets = CalSocial.detect(card), cur = curNet(nets), name = CalSocial.NETS[cur.net].name;
     var cp = CalSocial.copyFor(card.desc, cur.net), nd;
     if (cp.own) {
-      if (!confirm('¿Quitar el copy propio de ' + name + ' y volver a usar el copy general?')) return;
+      if (!confirm(T('¿Quitar el copy propio de {name} y volver a usar el copy general?', { name: name }))) return;
       nd = CalSocial.setCopy(card.desc || '', cur.net, '');
     } else {
       var start = sp.draftNet === cur.net ? sp.draft : cp.text;
@@ -1513,7 +1515,7 @@
     }
     sp.draftNet = null; sp.draft = null;
     var k = $('[data-pv-ta]'); if (k) k.removeAttribute('data-keep');
-    save('PUT', '/cards/' + card.id, { desc: nd }, function (c) { c.desc = nd; }, cp.own ? name + ' usa el copy general' : 'Copy propio de ' + name + ' creado');
+    save('PUT', '/cards/' + card.id, { desc: nd }, function (c) { c.desc = nd; }, cp.own ? T('{name} usa el copy general', { name: name }) : T('Copy propio de {name} creado', { name: name }));
   }
   function pvDownload() {
     var atts = ((full && full.attachments) || card.attachments || []).filter(function (a) { return kindOf(a) !== 'file'; });
@@ -1532,7 +1534,7 @@
     if (!vv) {
       vv = document.createElement('div');
       vv.className = 'cv-lb cv-vv';
-      vv.innerHTML = '<button class="cv-lb-x" aria-label="Cerrar">×</button><figure><video controls autoplay playsinline></video><figcaption></figcaption></figure>';
+      vv.innerHTML = '<button class="cv-lb-x" aria-label="' + T('Cerrar') + '">×</button><figure><video controls autoplay playsinline></video><figcaption></figcaption></figure>';
       document.body.appendChild(vv);
       var closeV = function () { vv.hidden = true; var v = vv.querySelector('video'); v.pause(); v.removeAttribute('src'); v.load(); };
       vv.addEventListener('click', function (e) { if (e.target === vv || e.target.closest('.cv-lb-x') || e.target.tagName === 'FIGURE') closeV(); });
@@ -1540,8 +1542,8 @@
     }
     vv.hidden = false;
     var v = vv.querySelector('video'), cap = vv.querySelector('figcaption');
-    cap.innerHTML = esc(a.name) + ' · <a href="' + esc(a.url) + '" target="_blank" rel="noopener">Abrir original</a>';
-    loadInto(v, a, 'full', null, function () { cap.innerHTML = esc(a.name) + ' · No se pudo reproducir aquí · <a href="' + esc(a.url) + '" target="_blank" rel="noopener">Abrir el vídeo</a>'; });
+    cap.innerHTML = esc(a.name) + ' · <a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + T('Abrir original') + '</a>';
+    loadInto(v, a, 'full', null, function () { cap.innerHTML = esc(a.name) + ' · ' + T('No se pudo reproducir aquí') + ' · <a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + T('Abrir el vídeo') + '</a>'; });
   }
   // Subir arrastrando archivos a la tarjeta o pegándolos con ⌘V.
   function bindDropPaste() {
@@ -1587,8 +1589,8 @@
     var a = attById(id);
     if (!a || !needWrite()) return;
     if (!confirm(a.drive
-      ? '¿Quitar «' + (a.name || 'este adjunto') + '» de la tarjeta?'
-      : '¿Eliminar «' + (a.name || 'este adjunto') + '» de la tarjeta?\n\nSe borra también en Trello y no se puede deshacer.')) return;
+      ? T('¿Quitar «{name}» de la tarjeta?', { name: a.name || T('este adjunto') })
+      : T('¿Eliminar «{name}» de la tarjeta?', { name: a.name || T('este adjunto') }) + '\n\n' + T('Se borra también en Trello y no se puede deshacer.'))) return;
     var cid = card.id;
     setBusy(true);
     ctx.api('DELETE', '/cards/' + cid + '/attachments/' + id).then(function () {
@@ -1596,7 +1598,7 @@
         ctx.authHeader().then(function (auth) {
           return fetch(a.url, { method: 'DELETE', headers: { Authorization: auth } });
         }).then(function (r) { if (!r.ok) throw new Error(); })
-          .catch(function () { ctx.toast('Quitado de la tarjeta, pero no se pudo borrar el archivo de Cloudflare', true); });
+          .catch(function () { ctx.toast(T('Quitado de la tarjeta, pero no se pudo borrar el archivo de Cloudflare'), true); });
       }
       var drop = function (list) { return (list || []).filter(function (x) { return x.id !== id; }); };
       if (full && full.attachments) full.attachments = drop(full.attachments);
@@ -1607,9 +1609,9 @@
         sp.slide = 0;
         paint(); ctx.onChange(card);
       }
-      ctx.toast('Adjunto eliminado');
+      ctx.toast(T('Adjunto eliminado'));
     }).catch(function (err) {
-      ctx.toast('No se pudo eliminar: ' + (err && err.message ? err.message : err), true);
+      ctx.toast(T('No se pudo eliminar: {e}', { e: err && err.message ? err.message : err }), true);
     }).then(function () { setBusy(false); });
   }
   // ───── Descargas ─────
@@ -1618,16 +1620,16 @@
   function viaWorker(a) { return !!(ctx.downloadBase && ctx.downloadBase()) && a.isUpload !== false; }
   function workerDownload(list, all) {
     var base = ctx.downloadBase();
-    if (!ctx.canWrite()) { ctx.askAuth('Para descargar adjuntos desde el calendario, autoriza una vez el calendario.'); return; }
+    if (!ctx.canWrite()) { ctx.askAuth(T('Para descargar adjuntos desde el calendario, autoriza una vez el calendario.')); return; }
     // La pestaña se abre ya (dentro del clic) para que el navegador no la bloquee; luego se le da la dirección.
     var w = window.open('', '_blank');
-    if (w) { try { w.document.write('<meta charset="utf-8"><title>Descargando…</title><p style="font:15px sans-serif;margin:40px">Preparando la descarga…</p>'); } catch (e) {} }
+    if (w) { try { w.document.write('<meta charset="utf-8"><title>' + T('Descargando…') + '</title><p style="font:15px sans-serif;margin:40px">' + T('Preparando la descarga…') + '</p>'); } catch (e) {} }
     var files = list.map(function (a) {
       var m = String(a.url || '').match(/\/download\/([^?#]+)/);
-      return { card: card.id, att: a.id, name: m ? decodeURIComponent(m[1]) : (a.name || 'archivo') };
+      return { card: card.id, att: a.id, name: m ? decodeURIComponent(m[1]) : (a.name || T('archivo')) };
     });
     ctx.authHeader().then(function (auth) {
-      if (!auth) throw new Error('Falta la autorización');
+      if (!auth) throw new Error(T('Falta la autorización'));
       return fetch(base + '/ticket', { method: 'POST', headers: { Authorization: auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ files: files }) });
     }).then(function (r) {
       if (!r.ok) return r.text().then(function (x) { throw new Error(x || ('HTTP ' + r.status)); });
@@ -1635,10 +1637,10 @@
     }).then(function (res) {
       var url = base + (all ? '/all?t=' : '/dl?t=') + encodeURIComponent(res.ticket) + (all ? '' : '&i=0');
       if (w) { try { w.opener = null; } catch (e) {} w.location.href = url; } else window.open(url, '_blank', 'noopener');
-      if (all) ctx.toast('Descargando ' + files.length + ' adjuntos en una pestaña nueva. Si el navegador pregunta, permite descargar varios archivos.');
+      if (all) ctx.toast(T('Descargando {n} adjuntos en una pestaña nueva. Si el navegador pregunta, permite descargar varios archivos.', { n: files.length }));
     }).catch(function (err) {
       if (w) try { w.close(); } catch (e) {}
-      ctx.toast('No se pudo preparar la descarga: ' + (err && err.message ? err.message : err), true);
+      ctx.toast(T('No se pudo preparar la descarga: {e}', { e: err && err.message ? err.message : err }), true);
     });
   }
   // «Descargar todo». Con intermediario, una pestaña que guarda cada archivo. Sin él, Trello no deja que el
@@ -1653,20 +1655,20 @@
       scriptDownload(atts.filter(viaScriptDl));
       r2.forEach(function (a, i) { setTimeout(function () { clickDownload(a); }, 400 + i * 600); });
       var nl = atts.length - atts.filter(viaScriptDl).length - r2.length;
-      if (nl) ctx.toast(nl + ' adjunto(s) son enlaces y no se descargan.');
+      if (nl) ctx.toast(T('{n} adjunto(s) son enlaces y no se descargan.', { n: nl }));
       return;
     }
     if (up.length) {
       workerDownload(up, true);
       r2.forEach(function (a, i) { setTimeout(function () { clickDownload(a); }, 400 + i * 600); });
-      if (links.length) ctx.toast(links.length + ' adjunto(s) son enlaces y no se descargan; ábrelos desde la lista.');
+      if (links.length) ctx.toast(T('{n} adjunto(s) son enlaces y no se descargan; ábrelos desde la lista.', { n: links.length }));
       return;
     }
     openDlList(atts);
   }
   // ───── Descargas con el script de Google (js/drive.js → trelloFile): se bajan de una en una y se guardan ─────
   function viaScriptDl(a) { return !a.drive && !a.r2 && a.isUpload !== false && !!(window.CalDrive && window.CalDrive.viaScript()); }
-  function attFileName(a) { var m = String(a.url || '').match(/\/download\/([^?#]+)/); return m ? decodeURIComponent(m[1]) : (a.name || 'archivo'); }
+  function attFileName(a) { var m = String(a.url || '').match(/\/download\/([^?#]+)/); return m ? decodeURIComponent(m[1]) : (a.name || T('archivo')); }
   function saveBlob(blob, name) {
     var u = URL.createObjectURL(blob), el = document.createElement('a');
     el.href = u; el.download = name; el.style.display = 'none';
@@ -1690,9 +1692,9 @@
     // Primero con el justificante de Trello (sin autorizar nada); si no se puede, con la autorización de quien descarga.
     var viaAuth = function (err) {
       // Un servidor puesto en los ajustes del tablero nunca recibe la autorización de Trello de quien descarga.
-      if (!ctx.canWrite() || !window.CalDrive.trusted()) throw err || new Error('Falta la autorización');
+      if (!ctx.canWrite() || !window.CalDrive.trusted()) throw err || new Error(T('Falta la autorización'));
       return ctx.authHeader().then(function (auth) {
-        if (!auth) throw err || new Error('Falta la autorización');
+        if (!auth) throw err || new Error(T('Falta la autorización'));
         return window.CalDrive.trelloFile(Object.assign({ auth: auth }, o));
       });
     };
@@ -1713,14 +1715,14 @@
     dlBox.hidden = !list.length;
     if (!list.length) { dlBox.innerHTML = ''; return; }
     var left = dlq.filter(function (j) { return !j.done && !j.err; }).length;
-    dlBox.innerHTML = '<div class="cv-dlq-h"><strong>' + (left ? 'Descargando ' + left + ' archivo' + (left === 1 ? '' : 's') + '…' : 'Descargas terminadas') + '</strong>' +
-      '<button class="cv-dlq-x" aria-label="Cerrar" title="Cerrar">×</button></div>' +
-      (left > 1 ? '<p class="cv-dlq-n">Si el navegador pregunta, permite descargar varios archivos.</p>' : '') +
+    dlBox.innerHTML = '<div class="cv-dlq-h"><strong>' + (left ? T(left === 1 ? 'Descargando {n} archivo…' : 'Descargando {n} archivos…', { n: left }) : T('Descargas terminadas')) + '</strong>' +
+      '<button class="cv-dlq-x" aria-label="' + T('Cerrar') + '" title="' + T('Cerrar') + '">×</button></div>' +
+      (left > 1 ? '<p class="cv-dlq-n">' + T('Si el navegador pregunta, permite descargar varios archivos.') + '</p>' : '') +
       '<ol>' + list.map(function (j) {
-        var st = j.done ? '<span class="ok">✓ Descargado</span>'
-          : j.err ? '<span class="bad" title="' + esc(j.err) + '">No se pudo.</span> <a href="' + esc(dlUrl(j.a)) + '" target="_blank" rel="noopener" title="Clic derecho → Guardar enlace como…">Abrir</a>'
-          : !j.started ? '<span>En cola</span>'
-          : '<span>' + Math.round(j.pct * 100) + '%' + (j.total ? ' de ' + fmtBytes(j.total) : '') + '</span>';
+        var st = j.done ? '<span class="ok">' + T('✓ Descargado') + '</span>'
+          : j.err ? '<span class="bad" title="' + esc(j.err) + '">' + T('No se pudo.') + '</span> <a href="' + esc(dlUrl(j.a)) + '" target="_blank" rel="noopener" title="' + T('Clic derecho → Guardar enlace como…') + '">' + T('Abrir') + '</a>'
+          : !j.started ? '<span>' + T('En cola') + '</span>'
+          : '<span>' + (j.total ? T('{p}% de {size}', { p: Math.round(j.pct * 100), size: fmtBytes(j.total) }) : Math.round(j.pct * 100) + '%') + '</span>';
         return '<li><div class="cv-dlq-t" title="' + esc(j.name) + '">' + esc(j.name) + '</div><div class="cv-dlq-s">' + st + '</div>' +
           (j.started && !j.done && !j.err ? '<div class="cv-up-bar"><i style="width:' + Math.round(j.pct * 100) + '%"></i></div>' : '') + '</li>';
       }).join('') + '</ol>';
@@ -1745,15 +1747,15 @@
       return '<li><span class="cv-dlo-ext k-' + kindOf(a) + '">' + esc(ext || (a.drive ? 'DRIVE' : 'FILE')) + '</span>' +
         '<a href="' + esc(direct || a.isUpload !== false ? dlUrl(a) : a.url) + '" target="_blank" rel="noopener"' +
         (direct ? ' download="' + esc(a.name || '') + '"' : '') + '>' + esc(a.name || a.url) + '</a>' +
-        '<small>' + (a.bytes ? esc(fmtBytes(a.bytes)) : '') + (direct ? (a.bytes ? ' · ' : '') + 'se descarga con un clic' : '') + '</small></li>';
+        '<small>' + (a.bytes ? esc(fmtBytes(a.bytes)) : '') + (direct ? (a.bytes ? ' · ' : '') + T('se descarga con un clic') : '') + '</small></li>';
     };
     dlo.innerHTML = '<div class="cv-dlo-box" role="dialog" aria-modal="true" aria-labelledby="cvDloT">' +
-      '<button class="cv-dlo-x" aria-label="Cerrar">×</button>' +
-      '<h3 id="cvDloT">Descargar ' + files.length + ' archivo' + (files.length === 1 ? '' : 's') + '</h3>' +
-      '<p class="cv-dlo-how">Haz <b>clic derecho</b> en cada archivo y elige <b>«Guardar enlace como…»</b>' +
-      (mac ? ' (en Safari, «Descargar archivo enlazado»)' : '') + '. Con un clic normal, Trello solo lo abre para verlo.</p>' +
+      '<button class="cv-dlo-x" aria-label="' + T('Cerrar') + '">×</button>' +
+      '<h3 id="cvDloT">' + T(files.length === 1 ? 'Descargar {n} archivo' : 'Descargar {n} archivos', { n: files.length }) + '</h3>' +
+      '<p class="cv-dlo-how">' + T('Haz <b>clic derecho</b> en cada archivo y elige <b>«Guardar enlace como…»</b>') +
+      (mac ? ' ' + T('(en Safari, «Descargar archivo enlazado»)') : '') + '. ' + T('Con un clic normal, Trello solo lo abre para verlo.') + '</p>' +
       (files.length ? '<ol class="cv-dlo-l">' + files.map(row).join('') + '</ol>' : '') +
-      (other.length ? '<p class="cv-dlo-sub">Enlaces (no son archivos)</p><ol class="cv-dlo-l">' + other.map(row).join('') + '</ol>' : '') +
+      (other.length ? '<p class="cv-dlo-sub">' + T('Enlaces (no son archivos)') + '</p><ol class="cv-dlo-l">' + other.map(row).join('') + '</ol>' : '') +
       '</div>';
     dlo.hidden = false;
     var first = dlo.querySelector('.cv-dlo-l a'); if (first) first.focus();
@@ -1778,8 +1780,8 @@
       .catch(function () { upInfo = { ok: false }; });
   }
   function upLabel(u) {
-    if (u.wait) return fmtBytes(u.size) + ' · falta dar permiso para subirlo';
-    return u.pct >= 1 ? 'Guardando en la tarjeta…' : Math.round(u.pct * 100) + '% de ' + fmtBytes(u.size);
+    if (u.wait) return fmtBytes(u.size) + ' · ' + T('falta dar permiso para subirlo');
+    return u.pct >= 1 ? T('Guardando en la tarjeta…') : T('{p}% de {size}', { p: Math.round(u.pct * 100), size: fmtBytes(u.size) });
   }
   function upPaint(u) {
     var el = root.querySelector('[data-up="' + u.id + '"]');
@@ -1799,7 +1801,7 @@
   function isImgFile(f) { return /^image\//.test(f.type || ''); }
   function isCmtEd(ed) { return /^(comment|cmt-)/.test(ed.getAttribute('data-keep') || ''); }
   function pastedName(f) {
-    return f.name && f.name !== 'image.png' ? f : new File([f], 'pegado-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.' + ((f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')), { type: f.type });
+    return f.name && f.name !== 'image.png' ? f : new File([f], T('pegado-') + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.' + ((f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')), { type: f.type });
   }
   var cimgSeq = 0;
   function pickCmtImage(ed) {
@@ -1821,10 +1823,10 @@
     var key = ed.getAttribute('data-keep');
     files.forEach(function (f0) {
       var f = pastedName(f0);
-      if (f.size > TRELLO_MAX_MB * 1048576) { ctx.toast('«' + f.name + '» pesa más de ' + TRELLO_MAX_MB + ' MB: súbela en Archivos.', true); return; }
+      if (f.size > TRELLO_MAX_MB * 1048576) { ctx.toast(T('«{name}» pesa más de {mb} MB: súbela en Archivos.', { name: f.name, mb: TRELLO_MAX_MB }), true); return; }
       var id = 'ci' + (++cimgSeq);
       ed.focus();
-      document.execCommand('insertHTML', false, '<span class="cv-cimg-up" contenteditable="false" data-cimg-up="' + id + '">Subiendo ' + esc(f.name) + '…</span>&nbsp;');
+      document.execCommand('insertHTML', false, '<span class="cv-cimg-up" contenteditable="false" data-cimg-up="' + id + '">' + T('Subiendo {name}…', { name: esc(f.name) }) + '</span>&nbsp;');
       rteSync(ed);
       var ph = function () { return root.querySelector('[data-cimg-up="' + id + '"]'); };
       uploadFile(card, f, {
@@ -1845,9 +1847,9 @@
     var big = file.size > TRELLO_MAX_MB * 1048576;
     var u = { id: 'u' + (++upSeq), card: c.id, c: c, file: file, name: file.name, size: file.size, pct: 0, cb: cb,
       dest: !big ? 'trello' : bigToDrive() ? 'drive' : 'r2' };
-    if (u.dest === 'r2' && !(upInfo && upInfo.ok)) { ctx.toast('«' + file.name + '» pasa de ' + TRELLO_MAX_MB + ' MB y no hay dónde guardarlo.', true); return; }
+    if (u.dest === 'r2' && !(upInfo && upInfo.ok)) { ctx.toast(T('«{name}» pasa de {mb} MB y no hay dónde guardarlo.', { name: file.name, mb: TRELLO_MAX_MB }), true); return; }
     if (u.dest === 'r2' && file.size > upInfo.maxBytes) {
-      ctx.toast('«' + file.name + '» pasa del máximo de ' + Math.round(upInfo.maxBytes / 1048576) + ' MB.', true); return;
+      ctx.toast(T('«{name}» pasa del máximo de {mb} MB.', { name: file.name, mb: Math.round(upInfo.maxBytes / 1048576) }), true); return;
     }
     // Drive sin conectar: se queda en espera hasta que se pulse «Conectar Google Drive» (la ventana de Google necesita un clic).
     u.wait = u.dest === 'drive' && !window.CalDrive.viaScript() && !window.CalDrive.hasToken();
@@ -1858,7 +1860,7 @@
     window.CalDrive.connect().then(function () {
       uploads.filter(function (u) { return u.wait; }).forEach(function (u) { u.wait = false; startUpload(u); });
       paint();
-    }).catch(function (err) { ctx.toast('No se pudo subir: ' + (err && err.message ? err.message : err), true); });
+    }).catch(function (err) { ctx.toast(T('No se pudo subir: {e}', { e: err && err.message ? err.message : err }), true); });
   }
   function startUpload(u) {
     var c = u.c, file = u.file;
@@ -1872,14 +1874,14 @@
       if (c.badges) c.badges.attachments = (c.badges.attachments || 0) + 1;
       if (card && card.id === c.id) paint();
       ctx.onChange(c);
-      if (u.cb) u.cb.done(att); else ctx.toast('Subido: ' + file.name);
+      if (u.cb) u.cb.done(att); else ctx.toast(T('Subido: {name}', { name: file.name }));
     }).catch(function (err) {
       if (u.cb) u.cb.fail(err);
       // El permiso de Google caduca a la hora: se vuelve a pedir con el botón y la subida se reintenta.
       if (u.dest === 'drive' && !window.CalDrive.viaScript() && !window.CalDrive.hasToken()) { u.wait = true; u.pct = 0; if (card && card.id === c.id) paint(); return; }
-      u.err = 'Error: ' + (err && err.message ? err.message : err).slice(0, 120);
+      u.err = T('Error:') + ' ' + (err && err.message ? err.message : err).slice(0, 120);
       if (card && card.id === c.id) paint();
-      ctx.toast('No se pudo subir «' + file.name + '»', true);
+      ctx.toast(T('No se pudo subir «{name}»', { name: file.name }), true);
     });
   }
   // Subida con progreso (fetch no informa del progreso de envío).
@@ -1894,7 +1896,7 @@
           try { resolve(x.responseText ? JSON.parse(x.responseText) : null); } catch (e) { resolve(null); }
         } else reject(new Error((x.responseText || '').slice(0, 200) || ('HTTP ' + x.status)));
       };
-      x.onerror = function () { reject(new Error('Fallo de red')); };
+      x.onerror = function () { reject(new Error(T('Fallo de red'))); };
       x.send(body);
     });
   }
@@ -1903,8 +1905,8 @@
     if (window.CalDrive.viaScript()) {
       // Servidor de la agencia: con la autorización de Trello. Servidor del tablero: solo con el justificante de Trello.
       var who = window.CalDrive.trusted()
-        ? ctx.authHeader().then(function (auth) { if (!auth) throw new Error('Falta la autorización'); return { auth: auth }; })
-        : (ctx.jwt ? ctx.jwt() : Promise.reject(new Error('Sin justificante de Trello'))).then(function (jwt) { return { jwt: jwt }; });
+        ? ctx.authHeader().then(function (auth) { if (!auth) throw new Error(T('Falta la autorización')); return { auth: auth }; })
+        : (ctx.jwt ? ctx.jwt() : Promise.reject(new Error(T('Sin justificante de Trello')))).then(function (jwt) { return { jwt: jwt }; });
       return who.then(function (w) {
         return window.CalDrive.uploadShared(file, {
           auth: w.auth, jwt: w.jwt, card: c.id, thumb: makeThumb(file, file.type || guessType(file.name)), board: { id: b.id || c.idBoard, name: b.name }, type: file.type || guessType(file.name),
@@ -1912,7 +1914,7 @@
         });
       }).then(function (f) {
         u.pct = 1; upPaint(u);
-        if (f.shared === 'none') ctx.toast('«' + file.name + '» se ha subido, pero no se ha podido compartir: los demás no lo verán.', true);
+        if (f.shared === 'none') ctx.toast(T('«{name}» se ha subido, pero no se ha podido compartir: los demás no lo verán.', { name: file.name }), true);
         return ctx.api('POST', '/cards/' + c.id + '/attachments', { url: f.url, name: file.name, mimeType: f.mimeType });
       });
     }
@@ -1921,13 +1923,13 @@
       onProgress: function (n) { u.pct = Math.min(0.99, n / Math.max(1, file.size)); upPaint(u); }
     }).then(function (f) {
       u.pct = 1; upPaint(u);
-      if (f.shared === 'none') ctx.toast('«' + file.name + '» se ha subido, pero no se ha podido compartir: los demás no lo verán.', true);
+      if (f.shared === 'none') ctx.toast(T('«{name}» se ha subido, pero no se ha podido compartir: los demás no lo verán.', { name: file.name }), true);
       return ctx.api('POST', '/cards/' + c.id + '/attachments', { url: f.url, name: file.name, mimeType: f.mimeType });
     });
   }
   function uploadTrello(c, file, u) {
     return ctx.authHeader().then(function (auth) {
-      if (!auth) throw new Error('Falta la autorización');
+      if (!auth) throw new Error(T('Falta la autorización'));
       var fd = new FormData();
       fd.append('file', file, file.name); fd.append('name', file.name);
       return xhr('POST', 'https://api.trello.com/1/cards/' + c.id + '/attachments', fd, { Authorization: auth },
@@ -1939,7 +1941,7 @@
     var type = file.type || guessType(file.name);
     return Promise.all([ctx.authHeader(), makeThumb(file, type)]).then(function (r) {
       auth = r[0];
-      if (!auth) throw new Error('Falta la autorización');
+      if (!auth) throw new Error(T('Falta la autorización'));
       var thumb = r[1];
       return fetch(base + '/up/start', {
         method: 'POST', headers: { Authorization: auth, 'Content-Type': 'application/json' },
@@ -2024,7 +2026,7 @@
 
   function copyLink() {
     var url = card.shortUrl || card.url;
-    var ok = function () { ctx.toast('Enlace copiado'); };
+    var ok = function () { ctx.toast(T('Enlace copiado')); };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).then(ok, fallback);
     } else fallback();
@@ -2081,7 +2083,7 @@
       ctx = c;
       root = document.createElement('div');
       root.className = 'cv-wrap'; root.hidden = true;
-      root.innerHTML = '<div class="cv" role="dialog" aria-modal="true" aria-label="Tarjeta"></div>';
+      root.innerHTML = '<div class="cv" role="dialog" aria-modal="true" aria-label="' + T('Tarjeta') + '"></div>';
       document.body.appendChild(root);
       bind();
       bindDropPaste();

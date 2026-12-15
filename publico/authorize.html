@@ -9,15 +9,18 @@
 <body>
   <p>Autoriza al calendario para poder <strong>cambiar fechas arrastrando tarjetas</strong>. Solo se usa para actualizar fechas de vencimiento, inicio y campos de fecha.</p>
   <button id="go" class="mod-primary" style="width:100%">Autorizar</button>
+  <script src="./js/i18n.js?v=1795500025"></script>
   <script src="./js/config.js?v=1795500000"></script>
   <script>
     var C = window.CAL_CONFIG;
     var t = window.TrelloPowerUp.iframe({ appKey: C.APP_KEY, appName: C.APP_NAME, appAuthor: C.APP_AUTHOR });
+    CalI18n.fromT(t);
+    CalI18n.apply(document);
     document.getElementById('go').addEventListener('click', function () {
       t.getRestApi()
         .authorize({ scope: 'read,write', expiration: 'never' })
         .then(function () { return t.closePopup(); })
-        .catch(function () { t.alert({ message: 'No se completó la autorización', display: 'error' }); });
+        .catch(function () { t.alert({ message: CalI18n.t('No se completó la autorización'), display: 'error' }); });
     });
   </script>
 </body>

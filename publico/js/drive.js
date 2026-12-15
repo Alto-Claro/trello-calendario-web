@@ -11,6 +11,7 @@
  * Permiso que se pide a Google: drive.file (solo los archivos que crea este calendario). */
 (function () {
   'use strict';
+  var T = window.CalI18n ? window.CalI18n.t : function (s) { return s; };
 
   var C = window.CAL_CONFIG || {};
   var SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -62,7 +63,7 @@
       var s = document.createElement('script');
       s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
       s.onload = function () { resolve(); };
-      s.onerror = function () { gisLoad = null; reject(new Error('No se pudo cargar el acceso de Google')); };
+      s.onerror = function () { gisLoad = null; reject(new Error(T('No se pudo cargar el acceso de Google'))); };
       document.head.appendChild(s);
     });
     return gisLoad;
@@ -80,18 +81,18 @@
           tok = { t: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 };
           try { sessionStorage.setItem(TOK_KEY, JSON.stringify(tok)); } catch (e) {}
           p.resolve(tok.t);
-        } else p.reject(new Error((r && (r.error_description || r.error)) || 'Google no dio permiso'));
+        } else p.reject(new Error((r && (r.error_description || r.error)) || T('Google no dio permiso')));
       },
       error_callback: function (err) {
         var p = pending; pending = null;
-        if (p) p.reject(new Error(err && err.type === 'popup_closed' ? 'Se cerró la ventana de Google' : 'No se pudo abrir la ventana de Google'));
+        if (p) p.reject(new Error(err && err.type === 'popup_closed' ? T('Se cerró la ventana de Google') : T('No se pudo abrir la ventana de Google')));
       }
     });
     return tokenClient;
   }
   // Abre la ventana de Google: llámalo SIEMPRE desde un clic del usuario.
   function connect() {
-    if (!enabled()) return Promise.reject(new Error('Falta GOOGLE_CLIENT_ID en js/config.js'));
+    if (!enabled()) return Promise.reject(new Error(T('Falta GOOGLE_CLIENT_ID en js/config.js')));
     if (hasToken()) return Promise.resolve(tok.t);
     var start = function () {
       return new Promise(function (resolve, reject) {
@@ -104,7 +105,7 @@
     return loadGis().then(start);
   }
   function token() {
-    return hasToken() ? Promise.resolve(tok.t) : Promise.reject(new Error('Falta dar permiso para subir'));
+    return hasToken() ? Promise.resolve(tok.t) : Promise.reject(new Error(T('Falta dar permiso para subir')));
   }
   function gapi(method, path, body, extraHeaders) {
     return token().then(function (t) {
@@ -115,7 +116,7 @@
       });
     }).then(function (r) {
       if (r.status === 401) { tok = null; try { sessionStorage.removeItem(TOK_KEY); } catch (e) {} }
-      if (!r.ok) return r.text().then(function (x) { throw new Error(googleError(x) || ('Google respondió ' + r.status)); });
+      if (!r.ok) return r.text().then(function (x) { throw new Error(googleError(x) || T('Google respondió {s}', { s: r.status })); });
       return r;
     });
   }
@@ -127,12 +128,12 @@
   // Solo funciona con archivos que ve esta app (los subidos desde el calendario).
   var apiThumbs = {};
   function apiThumb(id) {
-    if (!hasToken()) return Promise.reject(new Error('Falta dar permiso para subir'));
+    if (!hasToken()) return Promise.reject(new Error(T('Falta dar permiso para subir')));
     if (!apiThumbs[id]) {
       apiThumbs[id] = gapi('GET', '/files/' + encodeURIComponent(id) + '?fields=thumbnailLink&supportsAllDrives=true')
         .then(function (r) { return r.json(); })
         .then(function (f) {
-          if (!f.thumbnailLink) throw new Error('Sin miniatura');
+          if (!f.thumbnailLink) throw new Error(T('Sin miniatura'));
           return f.thumbnailLink.replace(/=s\d+$/, '=s640');
         });
       apiThumbs[id].catch(function () { delete apiThumbs[id]; });
@@ -190,7 +191,7 @@
         { 'X-Upload-Content-Type': type, 'X-Upload-Content-Length': String(file.size) });
     }).then(function (r) {
       var loc = r.headers.get('Location');
-      if (!loc) throw new Error('Google no devolvió la dirección de subida');
+      if (!loc) throw new Error(T('Google no devolvió la dirección de subida'));
       return new Promise(function (resolve, reject) {
         var x = new XMLHttpRequest();
         x.open('PUT', loc);
@@ -198,9 +199,9 @@
         if (x.upload && o.onProgress) x.upload.onprogress = function (e) { o.onProgress(e.loaded); };
         x.onload = function () {
           if (x.status >= 200 && x.status < 300) { try { resolve(JSON.parse(x.responseText)); } catch (e) { reject(e); } }
-          else reject(new Error(googleError(x.responseText) || ('Google respondió ' + x.status)));
+          else reject(new Error(googleError(x.responseText) || T('Google respondió {s}', { s: x.status })));
         };
-        x.onerror = function () { reject(new Error('Fallo de red al subir')); };
+        x.onerror = function () { reject(new Error(T('Fallo de red al subir'))); };
         x.send(file);
       });
     }).then(function (f) {
@@ -230,8 +231,8 @@
   function viaScript() { return !!scriptUrl; }
   function script(body) {
     return fetch(scriptUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
-      .then(function (r) { if (!r.ok) throw new Error('El servicio de subidas respondió ' + r.status); return r.json(); })
-      .then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || 'Error del servicio de subidas'); return j; });
+      .then(function (r) { if (!r.ok) throw new Error(T('El servicio de subidas respondió {s}', { s: r.status })); return r.json(); })
+      .then(function (j) { if (!j || !j.ok) throw new Error((j && j.error) || T('Error del servicio de subidas')); return j; });
   }
   function b64url(blob) {
     return new Promise(function (ok, ko) {
@@ -253,9 +254,9 @@
         if (x.upload && o.onProgress) x.upload.onprogress = function (e) { o.onProgress(e.loaded); };
         x.onload = function () {
           if (x.status >= 200 && x.status < 300) { try { resolve(JSON.parse(x.responseText)); } catch (e) { reject(e); } }
-          else reject(new Error(googleError(x.responseText) || ('Google respondió ' + x.status)));
+          else reject(new Error(googleError(x.responseText) || T('Google respondió {s}', { s: x.status })));
         };
-        x.onerror = function () { reject(new Error('Fallo de red al subir')); };
+        x.onerror = function () { reject(new Error(T('Fallo de red al subir'))); };
         x.send(file);
       });
     }).then(function (f) {
@@ -270,14 +271,14 @@
   // Miniatura servida por el script (Google no da las de los vídeos a quien no es el dueño del archivo).
   var sThumbs = {};
   function scriptThumb(id, w) {
-    if (!viaScript()) return Promise.reject(new Error('Sin servicio'));
+    if (!viaScript()) return Promise.reject(new Error(T('Sin servicio')));
     w = w || 400;
     var k = id + '_' + w;
     if (!sThumbs[k]) {
       var stored = null;
       try { stored = sessionStorage.getItem('calT_' + k); } catch (e) {}
       sThumbs[k] = stored ? Promise.resolve(stored) : script({ action: 'thumb', id: id, w: w }).then(function (r) {
-        if (!r.src) throw new Error('Sin miniatura todavía');
+        if (!r.src) throw new Error(T('Sin miniatura todavía'));
         try { sessionStorage.setItem('calT_' + k, r.src); } catch (e) {}
         return r.src;
       });
@@ -297,7 +298,7 @@
   // Imagen/vídeo subido a Trello, descargado por el script con la autorización de quien mira.
   var tMedia = {};
   function trelloMedia(o) {
-    if (!viaScript() || !trustedScript) return Promise.reject(new Error('Sin servicio'));
+    if (!viaScript() || !trustedScript) return Promise.reject(new Error(T('Sin servicio')));
     var k = o.att + '_' + (o.full ? 'f' : o.w || 400);
     if (!tMedia[k]) {
       tMedia[k] = script({ action: 'trello', auth: o.auth, card: o.card, att: o.att, w: o.w || 400, full: !!o.full })
@@ -310,7 +311,7 @@
   // Archivo subido a Trello entero, como Blob: el script lo lee por trozos (3 a la vez).
   // Si el script publicado aún no tiene «trelloPart», usa «trello» (solo hasta 15 MB).
   function trelloFile(o) {
-    if (!o.jwt && !trustedScript) return Promise.reject(new Error('Este servidor no recibe tu autorización de Trello'));
+    if (!o.jwt && !trustedScript) return Promise.reject(new Error(T('Este servidor no recibe tu autorización de Trello')));
     var base = o.jwt ? { jwt: o.jwt, card: o.card, att: o.att } : { auth: o.auth, card: o.card, att: o.att };
     function part(start) { return script(Object.assign({ action: 'trelloPart', start: start }, base)); }
     function b64bytes(b64) { var bin = atob(b64), n = bin.length, u = new Uint8Array(n); for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i); return u; }

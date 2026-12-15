@@ -63,19 +63,23 @@
     if (saved && typeof saved === 'object') {
       Object.keys(saved).forEach(function (k) { if (k in DEFAULT_CFG) out[k] = saved[k]; });
     }
+    // Las fechas siempre en el idioma de quien mira (js/i18n.js), no en el que se guardó.
+    if (window.CalI18n) out.locale = window.CalI18n.locale;
     return out;
   }
 
   function outsideTrello() {
+    var T = window.CalI18n ? window.CalI18n.t : function (s) { return s; };
     var show = function () {
-      document.title = 'Calendario';
+      document.title = T('Calendario');
+      document.documentElement.lang = window.CalI18n ? window.CalI18n.lang : 'es';
       document.body.innerHTML =
         '<div style="max-width:420px;margin:15vh auto;padding:0 16px;text-align:center;font:15px/1.5 -apple-system,BlinkMacSystemFont,\'Segoe UI\',Roboto,sans-serif;color:#172b4d">' +
         '<div style="font-size:40px">📅</div>' +
-        '<h1 style="font-size:20px;margin:8px 0">El calendario se abre desde Trello</h1>' +
-        '<p style="color:#44546f;margin:0 0 20px">Esta ventana está fuera del tablero y no puede leer tus tarjetas. ' +
-        'Ciérrala y abre el calendario con el botón <b>Calendario</b> del tablero.</p>' +
-        '<a href="https://trello.com" style="display:inline-block;padding:8px 16px;border-radius:6px;background:#0c66e4;color:#fff;text-decoration:none;font-weight:600">Ir a Trello</a></div>';
+        '<h1 style="font-size:20px;margin:8px 0">' + T('El calendario se abre desde Trello') + '</h1>' +
+        '<p style="color:#44546f;margin:0 0 20px">' + T('Esta ventana está fuera del tablero y no puede leer tus tarjetas.') + ' ' +
+        T('Ciérrala y abre el calendario con el botón <b>{btn}</b> del tablero.', { btn: T('Calendario') }) + '</p>' +
+        '<a href="https://trello.com" style="display:inline-block;padding:8px 16px;border-radius:6px;background:#0c66e4;color:#fff;text-decoration:none;font-weight:600">' + T('Ir a Trello') + '</a></div>';
     };
     if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
   }
@@ -90,7 +94,9 @@
         opts.appName = window.CAL_CONFIG.APP_NAME;
         opts.appAuthor = window.CAL_CONFIG.APP_AUTHOR;
       }
-      return window.TrelloPowerUp.iframe(opts);
+      var tt = window.TrelloPowerUp.iframe(opts);
+      if (window.CalI18n) window.CalI18n.fromT(tt); // idioma de Trello
+      return tt;
     }
     // Datos de ejemplo solo con ?demo=1 o en local. Si alguien abre la página suelta (fuera de
     // Trello, p. ej. en una ventana aparte), se avisa en vez de enseñar un calendario falso.

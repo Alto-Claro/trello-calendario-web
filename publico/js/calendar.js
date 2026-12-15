@@ -5,6 +5,8 @@
   var S = window.CalShared;
   var C = window.CAL_CONFIG || {};
   var t = S.getT();
+  var T = window.CalI18n.t;
+  window.CalI18n.apply(document); // textos fijos de calendar.html
   var $ = function (id) { return document.getElementById(id); };
 
   // ───────────────────────── Estado ─────────────────────────
@@ -29,8 +31,14 @@
     var diff = (d.getDay() - state.cfg.weekStart + 7) % 7;
     return addDays(d, -diff);
   }
-  function fmt(d, o) { return d.toLocaleDateString(state.cfg.locale, o); }
-  function fmtTime(d) { return d.toLocaleTimeString(state.cfg.locale, { hour: '2-digit', minute: '2-digit' }); }
+  function fmt(d, o) {
+    // En inglés, «día de la semana + número» sale como «15 Tuesday»: se compone como «Tuesday 15».
+    if (o && o.weekday && o.day && !o.month && !/^es/.test(state.cfg.locale)) {
+      return d.toLocaleDateString(state.cfg.locale, { weekday: o.weekday }) + ' ' + d.getDate();
+    }
+    return d.toLocaleDateString(state.cfg.locale, o);
+  }
+  function fmtTime(d) { return d.toLocaleTimeString(state.cfg.locale, { hour: '2-digit', minute: '2-digit', hour12: false }); }
   function isWeekend(d) { return d.getDay() === 0 || d.getDay() === 6; }
 
   // Mueve la fecha `iso` al día `dayKey` conservando la hora (o la hora por defecto).
@@ -111,7 +119,7 @@
     // Se ve con la sesión de Trello pero no se puede copiar el fotograma: el propio vídeo, parado en el primer fotograma.
     if (vLive[a.id]) return '<div class="ev-thumb is-vid"><video src="' + esc(a.url) + '#t=0.5" muted playsinline preload="metadata" tabindex="-1" disablepictureinpicture></video><span class="ev-play">▶</span></div>';
     return '<div class="ev-thumb is-vid' + (vFail[a.id] ? ' no-frame' : ' loading') + '" data-vatt="' + esc(a.id) + '"><span class="ev-play">▶</span>' +
-      (vFail[a.id] ? '<span class="ev-vname">' + esc(a.name || 'Vídeo') + '</span>' : '') + '</div>';
+      (vFail[a.id] ? '<span class="ev-vname">' + esc(a.name || T('Vídeo')) + '</span>' : '') + '</div>';
   }
   // Busca un adjunto por id entre todas las tarjetas.
   function attFor(id) {
@@ -203,10 +211,10 @@
   }
   function relDay(d) {
     var n = diffDays(key(new Date()), key(d));
-    if (n === 0) return 'hoy';
-    if (n === 1) return 'mañana';
-    if (n === -1) return 'ayer';
-    return n > 0 ? 'en ' + n + ' días' : 'hace ' + (-n) + ' días';
+    if (n === 0) return T('hoy');
+    if (n === 1) return T('mañana');
+    if (n === -1) return T('ayer');
+    return n > 0 ? T('en {n} días', { n: n }) : T('hace {n} días', { n: -n });
   }
 
   // ───────────────────────── Modelo de eventos ─────────────────────────
@@ -342,7 +350,7 @@
   // ───────────────────────── Vistas ─────────────────────────
   var MAX_PER_CELL = 4;
   function addBtn(k) {
-    return state.canEdit ? '<button class="add" data-add="' + k + '" title="Añadir tarjeta" aria-label="Añadir tarjeta">+</button>' : '';
+    return state.canEdit ? '<button class="add" data-add="' + k + '" title="' + T('Añadir tarjeta') + '" aria-label="' + T('Añadir tarjeta') + '">+</button>' : '';
   }
 
   function daysRow(first, n) {
@@ -373,10 +381,10 @@
       var k = key(d), items = idx[k] || [];
       var cls = 'day' + (d.getMonth() !== c.getMonth() ? ' other' : '') + (k === today ? ' today' : '');
       html += '<div class="' + cls + (isWeekend(d) ? ' we' : '') + '" data-date="' + k + '"><div class="dhead"><span class="dnum">' + d.getDate() + '</span>' +
-        (items.length > MAX_PER_CELL ? '<span class="dcount">' + items.length + ' tarjetas</span>' : '') + addBtn(k) + '</div><div class="events">';
+        (items.length > MAX_PER_CELL ? '<span class="dcount">' + T('{n} tarjetas', { n: items.length }) + '</span>' : '') + addBtn(k) + '</div><div class="events">';
       items.slice(0, MAX_PER_CELL).forEach(function (it) { html += evHtml(it.card, it.ev, k, 'month'); });
       if (items.length > MAX_PER_CELL) {
-        html += '<button class="more" data-goto="' + k + '">+ ' + (items.length - MAX_PER_CELL) + ' más</button>';
+        html += '<button class="more" data-goto="' + k + '">' + T('+ {n} más', { n: items.length - MAX_PER_CELL }) + '</button>';
       }
       html += '</div></div>';
     });
@@ -475,7 +483,7 @@
       for (var i = 0; i < 6; i++) bars += '<i class="' + (i < n ? (n >= 5 ? 'h' : 'f') : '') + '"></i>';
       return '<div class="wk-dh' + (k === today ? ' today' : '') + '" data-date="' + k + '">' +
         '<div class="wk-dt"><small>' + esc(fmt(d, { weekday: 'short' })) + '</small><b>' + d.getDate() + '</b>' + addBtn(k) + '</div>' +
-        '<div class="load">' + bars + '</div><span class="wk-n">' + (n ? n + (n === 1 ? ' tarjeta' : ' tarjetas') + (n >= 5 ? ' · día cargado' : '') : 'Libre') + '</span></div>';
+        '<div class="load">' + bars + '</div><span class="wk-n">' + (n ? T(n === 1 ? '{n} tarjeta' : '{n} tarjetas', { n: n }) + (n >= 5 ? ' · ' + T('día cargado') : '') : T('Libre')) + '</span></div>';
     }).join('') + '</div>';
 
     // Fila «Todo el día»: rangos (barras) y tarjetas sin hora
@@ -499,7 +507,7 @@
       lanes[l] = b.e; b.lane = l;
     });
     var nl = lanes.length;
-    html += '<div class="wk-all" style="grid-template-rows:repeat(' + (nl + 1) + ', auto)"><div class="wk-lab" style="grid-row:1/-1">todo<br>el día</div>';
+    html += '<div class="wk-all" style="grid-template-rows:repeat(' + (nl + 1) + ', auto)"><div class="wk-lab" style="grid-row:1/-1">' + T('todo<br>el día') + '</div>';
     days.forEach(function (d, i) {
       var k = key(d);
       html += '<div class="wk-acol' + (isWeekend(d) ? ' we' : '') + (k === today ? ' today' : '') + '" style="grid-column:' + (i + 2) + ';grid-row:1/-1" data-date="' + k + '" data-allday="1"></div>';
@@ -562,7 +570,7 @@
       items.forEach(function (it) { html += evHtml(it.card, it.ev, k, 'agenda'); });
       html += '</div></div>';
     }
-    if (!any) html += '<div class="empty">No hay tarjetas con fecha en estos ' + state.cfg.agendaDays + ' días.</div>';
+    if (!any) html += '<div class="empty">' + T('No hay tarjetas con fecha en estos {n} días.', { n: state.cfg.agendaDays }) + '</div>';
     $('cal').innerHTML = html + '</div>';
   }
 
@@ -572,8 +580,12 @@
     else {
       var a = state.view === 'week' ? weekStartOf(c) : c;
       var b = addDays(a, state.view === 'week' ? 6 : state.cfg.agendaDays - 1);
-      txt = (a.getMonth() === b.getMonth() ? a.getDate() : fmt(a, { day: 'numeric', month: 'short' })) + ' – ' +
-        fmt(b, { day: 'numeric', month: 'short', year: 'numeric' }).replace(/ de /g, ' ');
+      if (window.CalI18n.lang === 'en' && a.getMonth() === b.getMonth()) {
+        txt = fmt(a, { month: 'short', day: 'numeric' }) + ' – ' + b.getDate() + ', ' + b.getFullYear(); // Dec 14 – 20, 2026
+      } else {
+        txt = (a.getMonth() === b.getMonth() ? a.getDate() : fmt(a, { day: 'numeric', month: 'short' })) + ' – ' +
+          fmt(b, { day: 'numeric', month: 'short', year: 'numeric' }).replace(/ de /g, ' ');
+      }
     }
     $('title').textContent = txt.charAt(0).toUpperCase() + txt.slice(1);
     document.querySelectorAll('[data-view]').forEach(function (b) {
@@ -599,23 +611,23 @@
     var p = state.prefs, chips = [];
     function chip(kind, val, label, strong) {
       chips.push('<span class="chip">' + esc(label) + (strong ? ' <b>' + esc(strong) + '</b>' : '') +
-        '<button class="x" data-unf="' + kind + '" data-v="' + esc(val || '') + '" aria-label="Quitar filtro">×</button></span>');
+        '<button class="x" data-unf="' + kind + '" data-v="' + esc(val || '') + '" aria-label="' + T('Quitar filtro') + '">×</button></span>');
     }
-    if (state.q) chip('q', '', 'Búsqueda', '«' + state.q + '»');
-    p.hiddenLists.forEach(function (id) { var l = state.listById[id]; if (l) chip('list', id, 'Sin la lista', l.name); });
+    if (state.q) chip('q', '', T('Búsqueda'), T('«{q}»', { q: state.q }));
+    p.hiddenLists.forEach(function (id) { var l = state.listById[id]; if (l) chip('list', id, T('Sin la lista'), l.name); });
     p.labels.forEach(function (id) {
       var l = (state.board.labels || []).filter(function (x) { return x.id === id; })[0];
-      chip('label', id, 'Etiqueta', id === '__none' ? 'Sin etiqueta' : (l && (l.name || l.color)) || '?');
+      chip('label', id, T('Etiqueta'), id === '__none' ? T('Sin etiqueta') : (l && (l.name || l.color)) || '?');
     });
     p.members.forEach(function (id) {
       var m = (state.board.members || []).filter(function (x) { return x.id === id; })[0];
-      chip('member', id, 'Miembro', id === '__none' ? 'Sin asignar' : (m && (m.fullName || m.username)) || '?');
+      chip('member', id, T('Miembro'), id === '__none' ? T('Sin asignar') : (m && (m.fullName || m.username)) || '?');
     });
-    if (!showCompleted()) chip('completed', '', 'Sin completadas');
-    if (!showWeekends()) chip('weekends', '', 'Sin fines de semana');
+    if (!showCompleted()) chip('completed', '', T('Sin completadas'));
+    if (!showWeekends()) chip('weekends', '', T('Sin fines de semana'));
     var left = chips.length
-      ? '<span class="muted">Filtrando:</span>' + chips.join('') + '<button class="link" data-unf="all">Quitar filtros</button>'
-      : '<span class="muted">Sin filtros · ' + visible + ' tarjetas con fecha</span>';
+      ? '<span class="muted">' + T('Filtrando:') + '</span>' + chips.join('') + '<button class="link" data-unf="all">' + T('Quitar filtros') + '</button>'
+      : '<span class="muted">' + T('Sin filtros · {n} tarjetas con fecha', { n: visible }) + '</span>';
 
     var by = colorBy(), items = [];
     if (by === 'label') {
@@ -626,12 +638,12 @@
         .map(function (l) { return [S.labelColor(l.color), l.name || l.color]; });
     } else if (by === 'list') items = state.lists.map(function (l) { return [S.hashColor(l.id), l.name]; });
     else if (by === 'member') items = (state.board.members || []).map(function (m) { return [S.hashColor(m.id), m.fullName || m.username]; });
-    else if (by === 'status') items = [['#579dff', 'Pendiente'], ['#f87462', 'Vencida'], ['#4bce97', 'Completada']];
+    else if (by === 'status') items = [['#579dff', T('Pendiente')], ['#f87462', T('Vencida')], ['#4bce97', T('Completada')]];
     var more = items.length > 7 ? '<span class="muted">+' + (items.length - 7) + '</span>' : '';
-    var opts = [['label', 'Etiqueta'], ['list', 'Lista'], ['member', 'Miembro'], ['status', 'Estado'], ['none', 'Ninguno']];
+    var opts = [['label', T('Etiqueta')], ['list', T('Lista')], ['member', T('Miembro')], ['status', T('Estado')], ['none', T('Ninguno')]];
     $('chips').innerHTML = '<div class="chips-l">' + left + '</div><div class="legend">' +
       items.slice(0, 7).map(function (x) { return '<span><i class="dot" style="background:' + x[0] + '"></i>' + esc(x[1]) + '</span>'; }).join('') + more +
-      '<label class="muted">Color por <select id="colorBy">' + opts.map(function (o) {
+      '<label class="muted">' + T('Color por') + ' <select id="colorBy">' + opts.map(function (o) {
         return '<option value="' + o[0] + '"' + (o[0] === by ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select></label></div>';
   }
@@ -639,11 +651,11 @@
   function renderUnscheduled(list) {
     $('ucount').textContent = list.length;
     $('unschedHint').textContent = state.canWrite
-      ? 'Arrástralas a un día (o a una hora en la vista Semana) para programarlas. Suelta aquí una tarjeta del calendario para quitarle la fecha.'
-      : 'Tarjetas sin fecha con los filtros actuales.';
+      ? T('Arrástralas a un día (o a una hora en la vista Semana) para programarlas. Suelta aquí una tarjeta del calendario para quitarle la fecha.')
+      : T('Tarjetas sin fecha con los filtros actuales.');
     $('unschedList').innerHTML = list.length
       ? list.map(function (c) { return evHtml(c, null, null, 'side'); }).join('')
-      : '<p class="hint">Todas las tarjetas tienen fecha.</p>';
+      : '<p class="hint">' + T('Todas las tarjetas tienen fecha.') + '</p>';
   }
 
   function render() {
@@ -681,14 +693,14 @@
         (p.hiddenLists.indexOf(l.id) === -1 ? ' checked' : '') + '>' +
         '<span class="swatch" style="background:' + S.hashColor(l.id) + '"></span>' + esc(l.name) + '</label>';
     }).join('');
-    var labels = (state.board.labels || []).concat([{ id: '__none', name: 'Sin etiqueta', color: null }]);
+    var labels = (state.board.labels || []).concat([{ id: '__none', name: T('Sin etiqueta'), color: null }]);
     $('fLabels').innerHTML = labels.map(function (l) {
       return '<label class="chk"><input type="checkbox" data-f="label" value="' + esc(l.id) + '"' +
         (p.labels.indexOf(l.id) !== -1 ? ' checked' : '') + '>' +
         '<span class="swatch" style="background:' + S.labelColor(l.color) + '"></span>' +
-        esc(l.name || '(' + (l.color || 'sin color') + ')') + '</label>';
+        esc(l.name || '(' + (l.color || T('sin color')) + ')') + '</label>';
     }).join('');
-    var members = (state.board.members || []).concat([{ id: '__none', fullName: 'Sin asignar' }]);
+    var members = (state.board.members || []).concat([{ id: '__none', fullName: T('Sin asignar') }]);
     $('fMembers').innerHTML = members.map(function (m) {
       return '<label class="chk"><input type="checkbox" data-f="member" value="' + esc(m.id) + '"' +
         (p.members.indexOf(m.id) !== -1 ? ' checked' : '') + '>' + esc(m.fullName || m.username) + '</label>';
@@ -696,7 +708,7 @@
   }
 
   function renderSourceSelect() {
-    var opts = [['due', 'Vencimiento'], ['start', 'Inicio'], ['range', 'Inicio → vencimiento']];
+    var opts = [['due', T('Vencimiento')], ['start', T('Inicio')], ['range', T('Inicio → vencimiento')]];
     (state.board.customFields || []).forEach(function (cf) {
       if (cf.type === 'date') opts.push(['cf:' + cf.id, cf.name]);
     });
@@ -732,15 +744,15 @@
   }
   function saveManualToken() {
     var tok = ($('tokIn').value || '').trim().replace(/^.*token=/, '');
-    if (!/^[A-Za-z0-9]{32,}$/.test(tok)) { toast('Ese código no parece válido. Copia el texto completo que muestra Trello.', true); return; }
+    if (!/^[A-Za-z0-9]{32,}$/.test(tok)) { toast(T('Ese código no parece válido. Copia el texto completo que muestra Trello.'), true); return; }
     $('tokSave').disabled = true;
     fetch('https://api.trello.com/1/members/me?fields=username&key=' + encodeURIComponent(C.APP_KEY) + '&token=' + encodeURIComponent(tok))
-      .then(function (r) { if (!r.ok) throw new Error('Trello rechazó el código (HTTP ' + r.status + ')'); return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error(T('Trello rechazó el código (HTTP {s})', { s: r.status })); return r.json(); })
       .then(function () { lsSet(tok); return t.set('member', 'private', 'apiTok', tok); })
       .then(function () { return checkAuth(); })
       .then(function () {
         var after = pendingNew; pendingNew = null;
-        closeDialog(); render(); toast('Autorizado: ya puedes mover y crear tarjetas');
+        closeDialog(); render(); toast(T('Autorizado: ya puedes mover y crear tarjetas'));
         if (after) openNew(after);
       })
       .catch(function (err) { toast(err && err.message ? err.message : String(err), true); })
@@ -754,7 +766,7 @@
     o = o || {};
     if (t.__mockWrite) return Promise.resolve(url);
     return getToken().then(function (tok) {
-      if (!tok) throw new Error('No autorizado');
+      if (!tok) throw new Error(T('No autorizado'));
       var u = url.replace(/^https:\/\/trello\.com\/1\//, 'https://api.trello.com/1/');
       var auth = 'OAuth oauth_consumer_key="' + C.APP_KEY + '", oauth_token="' + tok + '"';
       return fetch(u, { headers: { Authorization: auth } }).then(function (r) {
@@ -780,9 +792,9 @@
   function runDiag() {
     var box = document.createElement('div');
     box.className = 'wn-wrap';
-    box.innerHTML = '<div class="wn" role="dialog" aria-modal="true" style="max-width:560px"><p class="wn-k">Diagnóstico</p>' +
-      '<h2>Imágenes en este navegador</h2><ul class="dg"></ul><div class="wn-f" style="gap:8px"><button class="btn" data-dg-copy>Copiar resultado</button>' +
-      '<button class="btn primary" data-dg-ok>Cerrar</button></div></div>';
+    box.innerHTML = '<div class="wn" role="dialog" aria-modal="true" style="max-width:560px"><p class="wn-k">' + T('Diagnóstico') + '</p>' +
+      '<h2>' + T('Imágenes en este navegador') + '</h2><ul class="dg"></ul><div class="wn-f" style="gap:8px"><button class="btn" data-dg-copy>' + T('Copiar resultado') + '</button>' +
+      '<button class="btn primary" data-dg-ok>' + T('Cerrar') + '</button></div></div>';
     document.body.appendChild(box);
     var ul = box.querySelector('.dg'), lines = [];
     ul.style.cssText = 'list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:13px';
@@ -797,7 +809,7 @@
       if (e.target === box || e.target.closest('[data-dg-ok]')) box.remove();
       if (e.target.closest('[data-dg-copy]')) {
         var txt = lines.join('\n');
-        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast('Copiado'); }, function () { prompt('Copia el resultado:', txt); });
+        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast(T('Copiado')); }, function () { prompt(T('Copia el resultado:'), txt); });
       }
     });
     function imgTest(src) {
@@ -805,48 +817,49 @@
         if (!src) { ok(null); return; }
         var i = new Image(), done = false;
         var end = function (v) { if (!done) { done = true; ok(v); } };
-        i.onload = function () { end(i.naturalWidth > 1 ? 'ok' : 'vacía'); }; i.onerror = function () { end('error'); };
-        setTimeout(function () { end('sin respuesta'); }, 12000);
+        i.onload = function () { end(i.naturalWidth > 1 ? 'ok' : T('vacía')); }; i.onerror = function () { end('error'); };
+        setTimeout(function () { end(T('sin respuesta')); }, 12000);
         i.src = src;
       });
     }
     var ver = (document.querySelector('script[src*="calendar.js"]') || {}).src || '';
-    row('Versión')(true, (ver.match(/v=(\d+)/) || [, '?'])[1] + ' · ' + ((navigator.userAgent.match(/(Edg|Chrome|Firefox)\/[\d]+/) || navigator.userAgent.match(/Version\/[\d]+.*Safari/) || ['?'])[0]));
+    row(T('Versión'))(true, (ver.match(/v=(\d+)/) || [, '?'])[1] + ' · ' + ((navigator.userAgent.match(/(Edg|Chrome|Firefox)\/[\d]+/) || navigator.userAgent.match(/Version\/[\d]+.*Safari/) || ['?'])[0]));
     var all = [];
     state.cards.forEach(function (c) { (c.attachments || []).forEach(function (a) { all.push(a); }); });
     var looksImg = function (a) { return /^image\//.test(a.mimeType || '') || IMG_RE.test(a.name || a.url || ''); };
     var tAtt = all.filter(function (a) { return !a.drive && looksImg(a) && (a.previews || []).length; })[0] ||
       all.filter(function (a) { return !a.drive && looksImg(a); })[0];
     var ex = tAtt || all.filter(function (a) { return !a.drive; })[0];
-    row('Adjuntos recibidos')(true, all.length + ' en total · ' + all.filter(function (a) { return a.isUpload; }).length + ' subidos · ' +
-      all.filter(function (a) { return (a.previews || []).length; }).length + ' con vista previa · ' + all.filter(looksImg).length + ' imágenes · ' +
-      all.filter(function (a) { return a.drive; }).length + ' de Drive' +
-      (ex ? ' · ejemplo: ' + JSON.stringify({ name: ex.name, url: String(ex.url || '').slice(0, 90), mimeType: ex.mimeType, isUpload: ex.isUpload,
+    row(T('Adjuntos recibidos'))(true, T('{a} en total · {b} subidos · {c} con vista previa · {d} imágenes · {e} de Drive', {
+      a: all.length, b: all.filter(function (a) { return a.isUpload; }).length,
+      c: all.filter(function (a) { return (a.previews || []).length; }).length, d: all.filter(looksImg).length,
+      e: all.filter(function (a) { return a.drive; }).length }) +
+      (ex ? ' · ' + T('ejemplo:') + ' ' + JSON.stringify({ name: ex.name, url: String(ex.url || '').slice(0, 90), mimeType: ex.mimeType, isUpload: ex.isUpload,
         previews: (ex.previews || []).length, prev0: ((ex.previews || [])[0] || {}).url ? String(ex.previews[0].url).slice(0, 90) : null }) : ''));
     var dAtt = all.filter(function (a) { return a.drive && a.drive.type === 'file'; }).slice(-1)[0];
-    var rTok = row('Autorización del calendario (Trello)'), rCk = row('Imagen de Trello con tu sesión (cookies)'),
-      rTk = row('Imagen de Trello con la autorización'), rDd = row('Miniatura de Drive directa'),
-      rDs = row('Miniatura de Drive por el servicio de subidas');
+    var rTok = row(T('Autorización del calendario (Trello)')), rCk = row(T('Imagen de Trello con tu sesión (cookies)')),
+      rTk = row(T('Imagen de Trello con la autorización')), rDd = row(T('Miniatura de Drive directa')),
+      rDs = row(T('Miniatura de Drive por el servicio de subidas'));
     getToken().then(function (tok) {
-      if (!tok) { rTok(false, 'no hay; pulsa «Autorizar edición»'); return null; }
+      if (!tok) { rTok(false, T('no hay; pulsa «Autorizar edición»')); return null; }
       return fetch('https://api.trello.com/1/members/me?fields=username&key=' + encodeURIComponent(C.APP_KEY) + '&token=' + encodeURIComponent(tok))
-        .then(function (r) { rTok(r.ok, r.ok ? 'válida' : 'Trello la rechaza (' + r.status + ')'); return r.ok ? tok : null; })
-        .catch(function (e) { rTok(false, 'error de red: ' + e.message); return null; });
+        .then(function (r) { rTok(r.ok, r.ok ? T('válida') : T('Trello la rechaza ({s})', { s: r.status })); return r.ok ? tok : null; })
+        .catch(function (e) { rTok(false, T('error de red: {m}', { m: e.message })); return null; });
     }).then(function (tok) {
-      if (!tAtt) { rCk(null, 'no hay imágenes de Trello en este tablero'); rTk(null, ''); return; }
+      if (!tAtt) { rCk(null, T('no hay imágenes de Trello en este tablero')); rTk(null, ''); return; }
       var p = (tAtt.previews || []).filter(function (x) { return x.url; }).sort(function (x, y) { return x.width - y.width; });
       var url = p.length ? (p.filter(function (x) { return x.width >= 240; })[0] || p[p.length - 1]).url : tAtt.url;
       return imgTest(url).then(function (r) {
         rCk(r === 'ok', r + ' · «' + tAtt.name + '»');
-        if (!tok) { rTk(false, 'sin autorización'); return; }
+        if (!tok) { rTk(false, T('sin autorización')); return; }
         return mediaUrl(url).then(function (u) { return imgTest(u); }).then(function (r2) { rTk(r2 === 'ok', r2); })
           .catch(function (e) { rTk(false, e.message); });
       });
     }).then(function () {
-      if (!dAtt) { rDd(null, 'no hay archivos de Drive en este tablero'); rDs(null, ''); return; }
+      if (!dAtt) { rDd(null, T('no hay archivos de Drive en este tablero')); rDs(null, ''); return; }
       return imgTest(window.CalDrive ? CalDrive.thumbUrl(dAtt.drive.id, 400) : '').then(function (r) {
         rDd(r === 'ok', r + ' · «' + dAtt.name + '»');
-        if (!window.CalDrive || !CalDrive.viaScript()) { rDs(false, 'servicio no configurado'); return; }
+        if (!window.CalDrive || !CalDrive.viaScript()) { rDs(false, T('servicio no configurado')); return; }
         return CalDrive.scriptThumb(dAtt.drive.id, 400).then(function (src) { return imgTest(src); })
           .then(function (r2) { rDs(r2 === 'ok', r2); }).catch(function (e) { rDs(false, e.message); });
       });
@@ -855,7 +868,7 @@
   function apiRequest(method, path, body) {
     if (t.__mockWrite) return t.__mockWrite(path, body, method);
     return getToken().then(function (token) {
-      if (!token) throw new Error('No autorizado');
+      if (!token) throw new Error(T('No autorizado'));
       var url = 'https://api.trello.com/1' + path + (path.indexOf('?') === -1 ? '?' : '&') +
         'key=' + encodeURIComponent(C.APP_KEY) + '&token=' + encodeURIComponent(token);
       return fetch(url, {
@@ -910,11 +923,11 @@
       : apiPut('/cards/' + card.id, body);
     p.then(function () {
       toast(dayKey ? '“' + card.name + '” → ' + fmt(fromKey(dayKey), { weekday: 'short', day: 'numeric', month: 'short' }) + (mins != null ? ' · ' + hhmm(mins) : '')
-                   : 'Fecha quitada de “' + card.name + '”');
+                   : T('Fecha quitada de “{name}”', { name: card.name }));
     }).catch(function (err) {
       Object.keys(backup).forEach(function (k) { card[k] = backup[k]; });
       render();
-      toast('No se pudo guardar: ' + (err && err.message ? err.message : err), true);
+      toast(T('No se pudo guardar: {e}', { e: err && err.message ? err.message : err }), true);
     });
   }
 
@@ -947,7 +960,7 @@
     a.href = URL.createObjectURL(blob);
     a.download = 'trello-calendario.ics';
     document.body.appendChild(a); a.click(); a.remove();
-    toast(n + ' eventos exportados');
+    toast(T('{n} eventos exportados', { n: n }));
   }
 
   // ───────────────────────── Navegación ─────────────────────────
@@ -968,7 +981,7 @@
     $('refresh').onclick = function () {
       var b = $('refresh'); if (b.classList.contains('spin')) return;
       b.classList.add('spin');
-      load().then(function () { toast('Actualizado'); }, function () {}).then(function () { b.classList.remove('spin'); });
+      load().then(function () { toast(T('Actualizado')); }, function () {}).then(function () { b.classList.remove('spin'); });
     };
     // Menú ⋯ (exportar .ics, novedades, diagnóstico): solo en la versión de pruebas
     if (/\/pruebas\//.test(location.pathname) || /[?&]pruebas=1/.test(location.search)) $('moreW').hidden = false;
@@ -1077,7 +1090,7 @@
     document.body.addEventListener('dragstart', function (e) {
       var ev = e.target.closest && e.target.closest('.ev');
       if (!ev) return;
-      if (!state.canWrite) { e.preventDefault(); askAuth('Para mover tarjetas de día, autoriza una vez el calendario.'); return; }
+      if (!state.canWrite) { e.preventDefault(); askAuth(T('Para mover tarjetas de día, autoriza una vez el calendario.')); return; }
       drag = { id: ev.getAttribute('data-id'), from: ev.getAttribute('data-from') };
       hidePeek();
       ev.classList.add('dragging');
@@ -1124,7 +1137,7 @@
       else reschedule(card, tg.getAttribute('data-date'), drag.from, tg.hasAttribute('data-slot') ? slotMins(tg, e.clientY, 15) : null);
     });
 
-    $('authBtn').onclick = function () { askAuth('Autoriza una vez el calendario para mover y crear tarjetas.'); };
+    $('authBtn').onclick = function () { askAuth(T('Autoriza una vez el calendario para mover y crear tarjetas.')); };
     bindDialog();
   }
 
@@ -1182,12 +1195,12 @@
       '<div class="pk-r">' + (d ? '<span class="' + (isLate(card) ? 'late' : '') + '">📅 ' + esc(fmt(d, { weekday: 'short', day: 'numeric', month: 'short' })) + ' · ' + esc(fmtTime(d)) + '</span>' : '') +
       (list ? '<span class="status" style="--lc:' + S.hashColor(list.id) + '"><i></i>' + esc(list.name) + '</span>' : '') + mem + '</div>' +
       (copy ? '<div class="pk-copy">' + esc(copy) + '</div>' : '') +
-      '<div class="pk-acts"><button class="btn" data-pk="open">Abrir</button>' +
-      (state.canEdit && card.due ? '<button class="btn" data-pk="done">' + (card.dueComplete ? '↺ Pendiente' : '✓ Completar') + '</button>' : '') +
-      (state.canEdit ? '<label class="btn pk-move">Mover a… <select data-pk="move">' + '<option value="">—</option>' + state.lists.map(function (l) {
+      '<div class="pk-acts"><button class="btn" data-pk="open">' + T('Abrir') + '</button>' +
+      (state.canEdit && card.due ? '<button class="btn" data-pk="done">' + (card.dueComplete ? T('↺ Pendiente') : T('✓ Completar')) + '</button>' : '') +
+      (state.canEdit ? '<label class="btn pk-move">' + T('Mover a…') + ' <select data-pk="move">' + '<option value="">—</option>' + state.lists.map(function (l) {
         return '<option value="' + esc(l.id) + '"' + (l.id === card.idList ? ' disabled' : '') + '>' + esc(l.name) + '</option>';
       }).join('') + '</select></label>' : '') +
-      (state.canEdit ? '<button class="btn" data-pk="archive" title="Archivar tarjeta">Archivar</button>' : '') + '</div></div>';
+      (state.canEdit ? '<button class="btn" data-pk="archive" title="' + T('Archivar tarjeta') + '">' + T('Archivar') + '</button>' : '') + '</div></div>';
     document.body.appendChild(p);
     var r = el.getBoundingClientRect(), pw = p.offsetWidth, ph = p.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
     var x = r.right + 8 + pw < vw ? r.right + 8 : Math.max(8, r.left - pw - 8);
@@ -1199,9 +1212,9 @@
       var b = e.target.closest('[data-pk]'); if (!b || b.tagName === 'SELECT') return;
       var w = b.getAttribute('data-pk');
       if (w === 'open') openCard(card.id);
-      else if (w === 'done') quickSave(card, { dueComplete: !card.dueComplete }, card.dueComplete ? 'Marcada como pendiente' : 'Completada: “' + card.name + '”');
-      else if (w === 'archive') quickSave(card, { closed: true }, 'Tarjeta archivada: “' + card.name + '”', { label: 'Deshacer', fn: function () {
-        quickSave(card, { closed: false }, 'Tarjeta recuperada');
+      else if (w === 'done') quickSave(card, { dueComplete: !card.dueComplete }, card.dueComplete ? T('Marcada como pendiente') : T('Completada: “{name}”', { name: card.name }));
+      else if (w === 'archive') quickSave(card, { closed: true }, T('Tarjeta archivada: “{name}”', { name: card.name }), { label: T('Deshacer'), fn: function () {
+        quickSave(card, { closed: false }, T('Tarjeta recuperada'));
       } });
     });
     p.addEventListener('change', function (e) {
@@ -1213,13 +1226,13 @@
   }
   // Cambio rápido (vista rápida): optimista y con vuelta atrás si falla.
   function quickSave(card, body, msg, action) {
-    if (!state.canWrite) { askAuth('Para cambiar tarjetas desde el calendario, autoriza una vez el calendario.'); return; }
+    if (!state.canWrite) { askAuth(T('Para cambiar tarjetas desde el calendario, autoriza una vez el calendario.')); return; }
     var backup = JSON.parse(JSON.stringify(card));
     Object.keys(body).forEach(function (k) { card[k] = body[k]; });
     hidePeek(); render();
     apiPut('/cards/' + card.id, body).then(function () { toast(msg, false, action); }).catch(function (err) {
       Object.keys(backup).forEach(function (k) { card[k] = backup[k]; }); render();
-      toast('No se pudo guardar: ' + (err && err.message ? err.message : err), true);
+      toast(T('No se pudo guardar: {e}', { e: err && err.message ? err.message : err }), true);
     });
   }
   function bindPeek() {
@@ -1255,7 +1268,7 @@
         });
       },
       // Justificante firmado por Trello de quien está en el tablero (para descargar sin autorizar).
-      jwt: function () { return t.jwt ? Promise.resolve(t.jwt()) : Promise.reject(new Error('Sin justificante')); },
+      jwt: function () { return t.jwt ? Promise.resolve(t.jwt()) : Promise.reject(new Error(T('Sin justificante'))); },
       canWrite: function () { return state.canWrite; },
       askAuth: function (msg) { askAuth(msg); },
       board: function () { return state.board; },
@@ -1278,12 +1291,12 @@
     // Debe llamarse desde un clic del usuario (abre una ventana de Trello).
     return t.getRestApi().authorize({ scope: 'read,write', expiration: 'never' })
       .then(function () { return checkAuth(); })
-      .then(function () { closeDialog(); render(); toast('Autorizado: ya puedes mover y crear tarjetas'); return true; })
+      .then(function () { closeDialog(); render(); toast(T('Autorizado: ya puedes mover y crear tarjetas')); return true; })
       .catch(function (err) {
-        if ($('dlg').hidden) askAuth('No se pudo abrir la ventana de Trello. Usa la opción de abajo.');
+        if ($('dlg').hidden) askAuth(T('No se pudo abrir la ventana de Trello. Usa la opción de abajo.'));
         $('manualAuth').open = true;
-        toast('No se completó la autorización' + (err && err.message ? ': ' + err.message : '') +
-          '. Si no se abrió ninguna ventana, permite las ventanas emergentes para trello.com.', true);
+        toast(T('No se completó la autorización') + (err && err.message ? ': ' + err.message : '') +
+          '. ' + T('Si no se abrió ninguna ventana, permite las ventanas emergentes para trello.com.'), true);
         return false;
       });
   }
@@ -1342,7 +1355,7 @@
   function closeQuick() { var q = $('quick'); if (q) q.remove(); quickCtx = null; }
   function openNew(dayKey, anchor, mins, clientY) {
     if (!state.canEdit) return;
-    if (!state.canWrite) { askAuth('Para crear tarjetas desde el calendario, autoriza una vez el calendario.', dayKey); return; }
+    if (!state.canWrite) { askAuth(T('Para crear tarjetas desde el calendario, autoriza una vez el calendario.'), dayKey); return; }
     hidePeek(); closeQuick();
     var src = source(), showTime = srcHasTime();
     if (mins == null) mins = state.cfg.defaultHour * 60;
@@ -1350,17 +1363,17 @@
     if (!state.listById[lastList]) lastList = state.lists[0] && state.lists[0].id;
     var q = document.createElement('form');
     q.id = 'quick'; q.className = 'quick'; q.autocomplete = 'off';
-    q.innerHTML = '<input class="q-name" type="text" placeholder="Nombre de la tarjeta" aria-label="Nombre de la tarjeta">' +
+    q.innerHTML = '<input class="q-name" type="text" placeholder="' + T('Nombre de la tarjeta') + '" aria-label="' + T('Nombre de la tarjeta') + '">' +
       '<div class="q-row">' +
-      '<label class="selectlike"><small>Lista:</small><select class="q-list">' + state.lists.map(function (l) {
+      '<label class="selectlike"><small>' + T('Lista:') + '</small><select class="q-list">' + state.lists.map(function (l) {
         return '<option value="' + esc(l.id) + '"' + (l.id === lastList ? ' selected' : '') + '>' + esc(l.name) + '</option>';
       }).join('') + '</select></label>' +
-      (showTime ? '<input class="q-time" type="time" value="' + hhmm(mins) + '" aria-label="Hora">' : '') +
-      (state.templates.length ? '<label class="selectlike"><small>Plantilla:</small><select class="q-tpl"><option value="">—</option>' + state.templates.map(function (c) {
+      (showTime ? '<input class="q-time" type="time" value="' + hhmm(mins) + '" aria-label="' + T('Hora') + '">' : '') +
+      (state.templates.length ? '<label class="selectlike"><small>' + T('Plantilla:') + '</small><select class="q-tpl"><option value="">—</option>' + state.templates.map(function (c) {
         return '<option value="' + esc(c.id) + '"' + (c.id === state.prefs.lastTpl ? ' selected' : '') + '>' + esc(c.name) + '</option>';
       }).join('') + '</select></label>' : '') +
       '</div><div class="q-f"><span>' + esc(fmt(fromKey(dayKey), { weekday: 'short', day: 'numeric', month: 'short' })) +
-      ' · <kbd>Enter</kbd> crear · <kbd>⇧ Enter</kbd> crear y abrir</span><button type="button" class="btn ghost q-x" aria-label="Cancelar">✕</button></div>';
+      ' · <kbd>Enter</kbd> ' + T('crear') + ' · <kbd>⇧ Enter</kbd> ' + T('crear y abrir') + '</span><button type="button" class="btn ghost q-x" aria-label="' + T('Cancelar') + '">✕</button></div>';
     document.body.appendChild(q);
     quickCtx = { dayKey: dayKey, src: src };
     // Posición: al lado del día / hueco, dentro de la ventana
@@ -1414,11 +1427,11 @@
     }).then(function (card) {
       state.prefs.lastList = idList; state.prefs.lastTpl = tplId; savePrefs();
       closeQuick();
-      toast('Tarjeta creada: “' + name + '”');
+      toast(T('Tarjeta creada: “{name}”', { name: name }));
       return load().then(function () { if (openAfter && card && card.id) openCard(card.id); });
     }).catch(function (err) {
       if (q) q.classList.remove('busy');
-      toast('No se pudo crear la tarjeta: ' + (err && err.message ? err.message : err), true);
+      toast(T('No se pudo crear la tarjeta: {e}', { e: err && err.message ? err.message : err }), true);
     });
   }
 
@@ -1443,14 +1456,14 @@
       state.canWrite = false;
       $('authBar').hidden = false;
       $('authBar').querySelector('span').textContent =
-        'Modo solo lectura: el administrador del Power-Up debe añadir su API key en js/config.js para poder cambiar fechas arrastrando.';
+        T('Modo solo lectura: el administrador del Power-Up debe añadir su API key en js/config.js para poder cambiar fechas arrastrando.');
       $('authBtn').hidden = true;
       return Promise.resolve();
     }
     var bar = $('authBar'), msg = bar.querySelector('span');
     if (!canEdit) {
       state.canWrite = false; bar.hidden = false; $('authBtn').hidden = true;
-      msg.textContent = 'Modo solo lectura: no tienes permiso de edición en este tablero.';
+      msg.textContent = T('Modo solo lectura: no tienes permiso de edición en este tablero.');
       return Promise.resolve();
     }
     return Promise.resolve().then(function () {
@@ -1461,10 +1474,10 @@
       bar.hidden = !!ok;
       if (ok) loadTemplates();
       $('authBtn').hidden = false;
-      msg.textContent = 'Modo solo lectura. Autoriza para cambiar fechas arrastrando tarjetas.';
+      msg.textContent = T('Modo solo lectura. Autoriza para cambiar fechas arrastrando tarjetas.');
     }).catch(function (err) {
       state.canWrite = false; bar.hidden = false; $('authBtn').hidden = false;
-      msg.textContent = 'Autoriza para cambiar fechas arrastrando tarjetas. (' + (err && err.message || err) + ')';
+      msg.textContent = T('Autoriza para cambiar fechas arrastrando tarjetas.') + ' (' + (err && err.message || err) + ')';
     });
   }
 
@@ -1504,7 +1517,7 @@
         var wev = want && eventOf(want);
         if (wev) state.cursor = fromKey(wev.endKey);
         if (want) state.selId = want.id;
-        if (wid && !want) setTimeout(function () { toast('No se encuentra esa tarjeta (puede estar archivada)', true); }, 300);
+        if (wid && !want) setTimeout(function () { toast(T('No se encuentra esa tarjeta (puede estar archivada)'), true); }, 300);
       }
       renderSourceSelect();
       renderFilters();
@@ -1512,13 +1525,13 @@
       if (want) openCard(want.id);
       ensureUsernames();
     }).catch(function (err) {
-      $('cal').innerHTML = '<div class="empty">No se pudieron cargar las tarjetas: ' + esc(err && err.message) + '</div>';
+      $('cal').innerHTML = '<div class="empty">' + T('No se pudieron cargar las tarjetas: {e}', { e: esc(err && err.message) }) + '</div>';
     }).then(function () { loading = null; });
     return loading;
   }
 
   // ───────────────────────── Arranque ─────────────────────────
-  $('cal').innerHTML = '<div class="loading">Cargando tarjetas…</div>';
+  $('cal').innerHTML = '<div class="loading">' + T('Cargando tarjetas…') + '</div>';
   bindUi();
   bindPeek();
   initCardView();
